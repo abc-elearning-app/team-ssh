@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-KEY_NAME="id_ed25519_abc_team"
+KEY_NAME="id_abc_dev"
 KEY_PATH="$HOME/.ssh/$KEY_NAME"
 
 mkdir -p "$HOME/.ssh"
@@ -35,7 +35,7 @@ echo "$PUBKEY"
 echo ""
 echo "══════════════════════════════════════════════════════════════════"
 
-# Auto-copy to clipboard (macOS)
+# Auto-copy to clipboard (macOS / Linux / Windows)
 if command -v pbcopy >/dev/null 2>&1; then
   printf "%s" "$PUBKEY" | pbcopy
   echo "✅ Đã copy public key vào clipboard. Dán vào chat gửi admin."
@@ -49,20 +49,12 @@ fi
 
 echo ""
 echo "▶ Bước tiếp theo:"
-echo "  1. Gửi public key ở trên cho ADMIN, kèm tên account của bạn trên Mac mini"
-echo "     (ví dụ: vannguyen, hnx, huylinh, ...)"
-echo "  2. Chờ admin xác nhận đã add key"
-echo "  3. Thêm host shortcut vào ~/.ssh/config của bạn:"
+echo "  1. Gửi PUBLIC key ở trên cho ADMIN (anh Hiệp), kèm username trên máy chung"
+echo "     (ví dụ: vannguyen, hnx, huylinh, ngoctram, ...)"
 echo ""
-cat <<EOF
-Host abc-mini
-    HostName 117.7.0.31
-    Port 5935
-    User <tên_account_của_bạn_trên_Mac_mini>
-    IdentityFile $KEY_PATH
-    IdentitiesOnly yes
-EOF
+echo "  2. Khi admin xác nhận đã add key, SSH vào máy chung bằng lệnh sau"
+echo "     (thay <username> bằng username của bạn):"
 echo ""
-echo "  4. Test: ssh abc-mini"
+echo "     ssh -t -i $KEY_PATH <username>@117.7.0.31 -p 5935 \"cd workspace && zsh\""
 echo ""
 echo "⚠️  KHÔNG BAO GIỜ gửi file PRIVATE key ($KEY_PATH) cho bất kỳ ai."
