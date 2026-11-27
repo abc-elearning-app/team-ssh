@@ -34,4 +34,5 @@ cd team-ssh
 | `remove-ssh-key.sh` | Admin | Xoá key (nghỉ việc, rotate) |
 | `README-USER.md` | Thành viên | Hướng dẫn chi tiết cho người SSH vào máy |
 | `README-ADMIN.md` | Admin | Hướng dẫn quản lý key, onboard/offboard |
-| `CONVERT-SERVER.md` | Admin | Hướng dẫn chuyển 1 server bất kỳ sang key-only (6 bước + rollback) |
+| `convert-server.sh` | Admin | Chạy trên server cần convert — tự động tắt password auth (có --check, --rollback) |
+| `CONVERT-SERVER.md` | Admin | Hướng dẫn chi tiết chuyển server khác sang key-only (6 bước + rollback) |

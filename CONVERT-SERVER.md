@@ -74,7 +74,37 @@ Kết quả mong muốn: **vào được shell, KHÔNG hỏi password**.
 
 ---
 
-## Bước 4 — Tắt password auth trên server
+## Bước 4+5 — Tự động hoá bằng script `convert-server.sh`
+
+Thay vì gõ thủ công bước 4 và 5 ở dưới, bạn có thể dùng script tự động. Trên server (vẫn trong session SSH bước 1):
+
+```bash
+# Tải script (1 lần cho mỗi server):
+curl -sSL https://raw.githubusercontent.com/abc-elearning-app/team-ssh/main/convert-server.sh -o /tmp/convert-server.sh
+chmod +x /tmp/convert-server.sh
+
+# Xem state (safe, không đổi gì):
+/tmp/convert-server.sh --check
+
+# Apply (hỏi xác nhận):
+/tmp/convert-server.sh
+
+# Rollback nếu lỡ khóa:
+/tmp/convert-server.sh --rollback
+```
+
+Script tự động làm:
+- Detect OS → pick lệnh restart sshd đúng.
+- **Safety check**: nếu không có user nào có key trong `authorized_keys` → **abort, không convert** (tránh lockout).
+- Tạo override `/etc/ssh/sshd_config.d/200-disable-password.conf` (hoặc sửa `sshd_config` nếu không có Include directive).
+- `sshd -t` validate trước khi restart.
+- Restart sshd.
+
+**Nếu bạn muốn làm thủ công** (để hiểu rõ từng bước), tiếp tục đọc bước 4 dưới.
+
+---
+
+## Bước 4 (thủ công) — Tắt password auth trên server
 
 Trong session SSH (bước 1), tạo file override (không đụng `sshd_config` gốc để dễ rollback):
 
@@ -114,7 +144,7 @@ grep -i "^Include" /etc/ssh/sshd_config
 
 ---
 
-## Bước 5 — Restart sshd
+## Bước 5 (thủ công) — Restart sshd
 
 **Lệnh theo OS**:
 
