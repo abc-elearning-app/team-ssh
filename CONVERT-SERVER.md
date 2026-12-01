@@ -11,7 +11,8 @@ Hướng dẫn cho **admin**. Áp dụng cho macOS / Ubuntu / Debian / CentOS / 
 Cần có đủ 4 thứ:
 
 - [ ] **Cách vào server bằng password** hiện tại (SSH hoặc console).
-- [ ] **Public key** sẽ add vào server. Ví dụ `~/.ssh/id_abc_dev.pub` trên laptop admin. Chưa có → chạy `generate-ssh-key.sh` trước.
+- [ ] **Public key** sẽ add vào server. Ví dụ `~/.ssh/id_abc_dev.pub` trên laptop admin. Chưa có → chạy `generate-ssh-key.sh` (hoặc `generate-ssh-key.ps1` trên Windows) trước.
+  - Laptop admin là **Windows**: các lệnh `ssh` chạy trên laptop trong doc này dùng y nguyên trong PowerShell, chỉ thay `~/.ssh/id_abc_dev` bằng `"$env:USERPROFILE\.ssh\id_abc_dev"`. Lệnh chạy **trên server** không đổi.
 - [ ] **Biết OS của server** (ảnh hưởng lệnh restart sshd ở bước 4).
 - [ ] **Có "lối thoát hiểm"** nếu khóa nhầm:
   - Cloud VPS (DigitalOcean / AWS / GCP / Vultr / Linode...) → web console của provider.

@@ -58,10 +58,12 @@ sudo wc -l /Users/<username>/.ssh/authorized_keys
 ## Kịch bản điển hình — onboard thành viên mới
 
 1. Admin tạo Mac account cho họ: System Settings → Users & Groups → thêm user (ví dụ `newuser`)
-2. Gửi file `generate-ssh-key.sh` và `README-USER.md` cho họ
-3. Họ chạy script trên laptop họ, gửi lại public key
+2. Gửi link `README-USER.md` cho họ (có lệnh cho cả macOS/Linux và Windows)
+3. Họ chạy script trên laptop họ (`generate-ssh-key.sh` hoặc `generate-ssh-key.ps1` trên Windows), gửi lại public key
 4. Admin chạy `./add-ssh-key.sh newuser "<key>"`
-5. Họ test SSH: `ssh -p 5935 newuser@117.7.0.31` (hoặc `ssh abc-mini` nếu đã config)
+5. Họ test SSH:
+   - macOS / Linux: `ssh -t -i ~/.ssh/id_abc_dev newuser@117.7.0.31 -p 5935 "cd workspace && zsh"`
+   - Windows PowerShell: `ssh -t -i "$env:USERPROFILE\.ssh\id_abc_dev" newuser@117.7.0.31 -p 5935 "cd workspace && zsh"`
 
 ## Kịch bản điển hình — offboard thành viên nghỉ việc
 
