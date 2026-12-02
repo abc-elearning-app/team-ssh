@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import pty from 'node-pty';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createAuditLog } from './audit.js';
 import { originAllowed } from './origin.js';
 
 const MAX_DIM = 1000;
@@ -24,7 +25,7 @@ function parseMessage(raw) {
   return null;
 }
 
-export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = pty.spawn, pingIntervalMs = 25_000 }) {
+export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = pty.spawn, pingIntervalMs = 25_000, audit = createAuditLog() }) {
   const wss = new WebSocketServer({ noServer: true });
   const terms = new Set();
 
@@ -42,7 +43,8 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
   }, pingIntervalMs);
   heartbeat.unref();
 
-  const reject = (socket, status) => {
+  const reject = (req, socket, status) => {
+    audit('terminal_denied', req, { status: Number(status.split(' ')[0]) });
     socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
     socket.destroy();
   };
@@ -51,21 +53,21 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
     socket.on('error', () => {});
     try {
       if (req.url.split('?')[0] !== '/ws') return socket.destroy();
-      if (!originAllowed(req)) return reject(socket, '403 Forbidden');
+      if (!originAllowed(req)) return reject(req, socket, '403 Forbidden');
       const user = await sso.authenticate(req.headers.cookie);
       if (socket.destroyed) return;
-      if (!user) return reject(socket, '401 Unauthorized');
-      if (!user.username) return reject(socket, '403 Forbidden');
+      if (!user) return reject(req, socket, '401 Unauthorized');
+      if (!user.username) return reject(req, socket, '403 Forbidden');
       const dir = path.join(workspaceRoot, user.username);
       fs.mkdirSync(dir, { recursive: true });
-      wss.handleUpgrade(req, socket, head, (ws) => openTerminal(ws, dir, user));
+      wss.handleUpgrade(req, socket, head, (ws) => openTerminal(ws, dir, user, req));
     } catch (err) {
       console.error(`[terminal] upgrade failed: ${err.message}`);
       socket.destroy();
     }
   });
 
-  function openTerminal(ws, cwd, user) {
+  function openTerminal(ws, cwd, user, req) {
     ws.on('error', () => {}); // frame lỗi: ws tự đóng, handler 'close' sẽ kill pty
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
@@ -84,9 +86,18 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
       return;
     }
     terms.add(term);
+    const startedAt = Date.now();
+    audit('terminal_open', req, { email: user.email, cwd, pid: term.pid });
+    let ended = false;
+    const logClose = () => {
+      if (ended) return;
+      ended = true;
+      audit('terminal_close', req, { email: user.email, pid: term.pid, seconds: Math.round((Date.now() - startedAt) / 1000) });
+    };
 
     term.onData((data) => { if (ws.readyState === ws.OPEN) ws.send(data); });
     term.onExit(() => {
+      logClose();
       terms.delete(term);
       if (ws.readyState === ws.OPEN) ws.close(1000);
     });
@@ -100,6 +111,7 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
       } catch { /* pty đã thoát */ }
     });
     ws.on('close', () => {
+      logClose();
       if (terms.delete(term)) term.kill();
     });
   }

@@ -24,7 +24,7 @@ test('giá trị mặc định và bỏ / cuối', () => {
     publicUrl: 'https://term.example',
     sessionSecret: 'sess',
     workspaceRoot: path.join(os.homedir(), 'workspace', 'ssh'),
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: 7681,
     uploadMaxBytes: 1024 * 1024 * 1024,
   });
@@ -40,4 +40,8 @@ test('PORT không hợp lệ thì báo lỗi gọn', () => {
 test('UPLOAD_MAX_MB', () => {
   assert.equal(loadConfig({ ...base, UPLOAD_MAX_MB: '5' }).uploadMaxBytes, 5 * 1024 * 1024);
   for (const UPLOAD_MAX_MB of ['0', 'abc', '-1']) assert.throws(() => loadConfig({ ...base, UPLOAD_MAX_MB }), /UPLOAD_MAX_MB must be a positive integer/);
+});
+test('HOST mặc định chỉ nghe localhost, đặt được giá trị khác', () => {
+  assert.equal(loadConfig(base).host, '127.0.0.1');
+  assert.equal(loadConfig({ ...base, HOST: '0.0.0.0' }).host, '0.0.0.0');
 });

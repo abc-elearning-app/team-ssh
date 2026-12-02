@@ -2,10 +2,12 @@ import express from 'express';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { originAllowed } from './origin.js';
+import { createAuditLog } from './audit.js';
 import { FileError, listDir, makeDir, removeEntry, renameEntry, resolveFile, writeUpload } from './files.js';
 
-export function filesRouter({ sso, workspaceRoot, uploadMaxBytes }) {
+export function filesRouter({ sso, workspaceRoot, uploadMaxBytes, audit = createAuditLog() }) {
   const router = express.Router();
+  const log = (event, req, detail) => audit(event, req, { email: req.user.email, ...detail });
 
   router.use(async (req, res, next) => {
     try {
@@ -13,6 +15,7 @@ export function filesRouter({ sso, workspaceRoot, uploadMaxBytes }) {
       const user = await sso.authenticate(req.headers.cookie);
       if (!user) throw new FileError(401, 'not authenticated');
       if (!user.username) throw new FileError(403, 'no username for this account');
+      req.user = user;
       req.userRoot = path.join(workspaceRoot, user.username);
       await fsp.mkdir(req.userRoot, { recursive: true });
       next();
@@ -27,6 +30,7 @@ export function filesRouter({ sso, workspaceRoot, uploadMaxBytes }) {
 
   router.get('/download', async (req, res, next) => {
     const abs = await resolveFile(req.userRoot, req.query.path);
+    if (req.method === 'GET') log('file_download', req, { path: req.query.path });
     res.download(abs, path.basename(abs), { dotfiles: 'allow' }, (err) => {
       if (err && !res.headersSent) next(err);
     });
@@ -40,18 +44,25 @@ export function filesRouter({ sso, workspaceRoot, uploadMaxBytes }) {
     }
     const overwrite = req.query.overwrite === '1';
     const saved = await writeUpload(req.userRoot, req.query.path, req, { maxBytes: uploadMaxBytes, overwrite });
+    const { size } = await fsp.stat(path.join(req.userRoot, saved)).catch(() => ({ size: null }));
+    log('file_upload', req, { path: saved, bytes: size, overwrite });
     res.status(201).json({ path: saved });
   });
 
   const json = express.json({ limit: '16kb' });
   router.post('/mkdir', json, async (req, res) => {
-    res.status(201).json({ path: await makeDir(req.userRoot, req.body?.path) });
+    const made = await makeDir(req.userRoot, req.body?.path);
+    log('file_mkdir', req, { path: made });
+    res.status(201).json({ path: made });
   });
   router.post('/rename', json, async (req, res) => {
-    res.json({ path: await renameEntry(req.userRoot, req.body?.path, req.body?.name) });
+    const to = await renameEntry(req.userRoot, req.body?.path, req.body?.name);
+    log('file_rename', req, { path: req.body.path, to });
+    res.json({ path: to });
   });
   router.post('/delete', json, async (req, res) => {
     await removeEntry(req.userRoot, req.body?.path);
+    log('file_delete', req, { path: req.body.path });
     res.json({});
   });
 

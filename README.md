@@ -28,7 +28,7 @@ Xem log bằng `pm2 logs team-ssh`. Sau khi sửa `.env`, chạy `pm2 restart te
 | `PUBLIC_URL` | có | URL người dùng mở, không có `/` cuối. Callback sẽ là `${PUBLIC_URL}/sso/callback` |
 | `SESSION_SECRET` | có | Chuỗi ngẫu nhiên dài (`openssl rand -hex 32`) |
 | `WORKSPACE_ROOT` | không | Mặc định `~/workspace/ssh` |
-| `HOST` | không | Mặc định `0.0.0.0`. Đặt `127.0.0.1` khi chạy sau reverse proxy |
+| `HOST` | không | Mặc định `127.0.0.1`: chỉ tunnel hoặc reverse proxy trên cùng máy gọi tới được. Chỉ đặt `0.0.0.0` khi cần truy cập thẳng qua LAN |
 | `PORT` | không | Mặc định `7681` |
 | `UPLOAD_MAX_MB` | không | Giới hạn mỗi file upload, mặc định `1024` (1 GB) |
 
@@ -56,11 +56,44 @@ Các lỗi hay gặp như `redirect_uri không khớp` hay `host không được
 
 ## Bảo mật
 
-- **Dùng HTTPS.** Đặt app sau reverse proxy có TLS (Caddy, nginx) hoặc Cloudflare Tunnel, và đặt `HOST=127.0.0.1`. Khi `PUBLIC_URL` là `https://`, cookie tự có cờ `Secure`.
+- **Dùng HTTPS.** Đặt app sau reverse proxy có TLS (Caddy, nginx) hoặc Cloudflare Tunnel, để `HOST` ở mặc định `127.0.0.1`. Kiểm tra bằng `ss -ltnp | grep 7681` (Linux) hoặc `lsof -nP -iTCP:7681 -sTCP:LISTEN` (macOS): phải thấy `127.0.0.1:7681`, không phải `*:7681`. Khi `PUBLIC_URL` là `https://`, cookie tự có cờ `Secure`.
 - **Giữ nguyên Host khi qua proxy.** Server chỉ nhận WebSocket có `Origin` trùng với `Host`. Với nginx, cần thêm `proxy_set_header Host $host;`, kèm `Upgrade` và `Connection` cho WebSocket. Caddy giữ Host sẵn.
 - **Upload file lớn qua Cloudflare:** gói Free/Pro giới hạn 100 MB mỗi request. Muốn upload file lớn hơn thì truy cập không qua Cloudflare, hoặc dùng `scp`.
 - **Timeout của proxy:** Cloudflare cắt WebSocket không có dữ liệu sau khoảng 100 giây, nginx mặc định 60 giây. Server tự gửi ping mỗi 25 giây để giữ kết nối, và ngắt (tắt shell) những client không còn trả lời. Nếu dùng nginx, nên tăng `proxy_read_timeout` lên vài phút.
+- **Header bảo mật:** mọi response có `Content-Security-Policy` (chỉ chạy script của app, cấm nhúng iframe), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. HSTS nên bật ở Cloudflare: SSL/TLS → Edge Certificates → HTTP Strict Transport Security.
 - **Đừng chạy pm2 bằng `root`.** Mọi người dùng terminal đều có toàn quyền của user chạy pm2.
+
+## Audit log
+
+Mỗi sự kiện được in ra stdout dưới dạng một dòng JSON, nên nằm trong log của pm2:
+
+```json
+{"time":"2026-12-02T08:00:00.000Z","audit":"terminal_open","ip":"117.7.0.31","email":"a@company.com","cwd":"/home/u/workspace/ssh/a","pid":1234}
+```
+
+| Sự kiện | Khi nào |
+|---|---|
+| `login_ok`, `login_failed` (`reason`), `logout` | Đăng nhập thành công hoặc thất bại, đăng xuất |
+| `terminal_open`, `terminal_close` (`seconds`), `terminal_denied` (`status`) | Mở, đóng terminal, hoặc bị từ chối mở |
+| `file_upload`, `file_download`, `file_mkdir`, `file_rename`, `file_delete` | Thao tác file thành công, kèm `path` |
+
+- `ip` lấy từ header `CF-Connecting-IP` (IP thật khi đi qua Cloudflare). Header này chỉ đáng tin khi app nghe `127.0.0.1`.
+- Nội dung lệnh gõ trong terminal **không** được ghi, vì có thể chứa password.
+
+Xem và lọc log:
+
+```bash
+pm2 logs team-ssh --lines 200
+grep '"audit":"login_' ~/.pm2/logs/team-ssh-out.log
+```
+
+Để file log không đầy ổ đĩa:
+
+```bash
+pm2 install pm2-logrotate
+pm2 set pm2-logrotate:max_size 50M
+pm2 set pm2-logrotate:retain 30
+```
 
 ## Test
 

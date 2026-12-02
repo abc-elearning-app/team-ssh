@@ -6,13 +6,17 @@ import path from 'node:path';
 import { createApp } from '../src/app.js';
 import { createSso } from '../src/sso.js';
 import { startMockSso } from './helpers/mock-sso.js';
+import { createAuditLog } from '../src/audit.js';
 
 let mock, sso, server, base, wsRoot;
+const events = [];
+const audit = createAuditLog((line) => events.push(JSON.parse(line)));
+const lastEvent = (name) => events.filter((e) => e.audit === name).at(-1);
 before(async () => {
   mock = await startMockSso({ clientId: 'team-ssh' });
   sso = createSso({ cvBaseUrl: mock.url, clientId: 'team-ssh', clientSecret: 'sec', publicUrl: 'http://term.test', sessionSecret: 'sess' });
   wsRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'app-files-')));
-  await new Promise((r) => { server = createApp({ sso, workspaceRoot: wsRoot, uploadMaxBytes: 64 }).listen(0, '127.0.0.1', r); });
+  await new Promise((r) => { server = createApp({ sso, workspaceRoot: wsRoot, uploadMaxBytes: 64, audit }).listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
 after(async () => { server.close(); await mock.close(); fs.rmSync(wsRoot, { recursive: true, force: true }); });
@@ -206,4 +210,79 @@ test('files: HEAD download để trình duyệt kiểm tra trước khi tải', 
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-length'), '3');
   assert.equal((await api('HEAD', `/download?path=nope.txt`, { cookie })).status, 404);
+});
+
+// ---- header bảo mật ----
+test('mọi response có header bảo mật', async () => {
+  for (const p of ['/', '/style.css', '/api/session', '/api/files/list?path=', '/sso/logout']) {
+    const r = await get(p);
+    const csp = r.headers.get('content-security-policy');
+    assert.ok(csp, `${p} thiếu CSP`);
+    assert.match(csp, /default-src 'self'/);
+    assert.match(csp, /script-src 'self'(;|$)/);
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.match(csp, /object-src 'none'/);
+    assert.equal(r.headers.get('x-frame-options'), 'DENY', p);
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff', p);
+    assert.equal(r.headers.get('referrer-policy'), 'no-referrer', p);
+  }
+  // Trang 404 mặc định của Express dùng CSP còn chặt hơn (default-src 'none').
+  const r = await get('/nope');
+  assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
+  assert.equal(r.headers.get('x-frame-options'), 'DENY');
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+});
+
+// ---- audit log ----
+test('audit: đăng nhập thành công ghi email và IP thật từ Cloudflare', async () => {
+  const { txPair, state } = await beginLogin();
+  await fetch(`${base}/sso/callback?code=abc&state=${state}`, { redirect: 'manual', headers: { cookie: txPair, 'cf-connecting-ip': '117.7.0.31' } });
+  const e = lastEvent('login_ok');
+  assert.ok(e.email);
+  assert.equal(e.ip, '117.7.0.31');
+});
+test('audit: đăng nhập thất bại và không có quyền được ghi', async () => {
+  const orig = mock.tokenHandler;
+  try {
+    mock.tokenHandler = async () => ({ status: 200, json: { access_token: await mock.mint({ services: ['hero'] }) } });
+    let { txPair, state } = await beginLogin();
+    await get(`/sso/callback?code=abc&state=${state}`, txPair);
+    assert.equal(lastEvent('login_failed').reason, 'no_access');
+    mock.tokenHandler = async () => ({ status: 500, json: {} });
+    ({ txPair, state } = await beginLogin());
+    await get(`/sso/callback?code=abc&state=${state}`, txPair);
+    assert.equal(lastEvent('login_failed').reason, 'login_failed');
+  } finally { mock.tokenHandler = orig; }
+  const before = events.length;
+  await get('/sso/callback?code=abc&state=wrong');
+  assert.equal(events.at(-1).audit, 'login_failed');
+  assert.equal(events.at(-1).reason, 'bad_state');
+  assert.equal(events.length, before + 1);
+});
+test('audit: đăng xuất ghi email', async () => {
+  await get('/sso/logout', await auth('erin@example.com'));
+  assert.equal(lastEvent('logout').email, 'erin@example.com');
+});
+test('audit: thao tác file được ghi kèm đường dẫn', async () => {
+  const cookie = await auth('frank@example.com');
+  await api('POST', '/mkdir', { cookie, json: { path: 'a' } });
+  await api('PUT', `/upload?path=${q('a/f.txt')}`, { cookie, body: 'hello' });
+  await api('GET', `/download?path=${q('a/f.txt')}`, { cookie });
+  await api('HEAD', `/download?path=${q('a/f.txt')}`, { cookie });
+  await api('POST', '/rename', { cookie, json: { path: 'a/f.txt', name: 'g.txt' } });
+  await api('POST', '/delete', { cookie, json: { path: 'a' } });
+  const mine = events.filter((e) => e.email === 'frank@example.com').map((e) => [e.audit, e.path, e.to ?? e.bytes]);
+  assert.deepEqual(mine, [
+    ['file_mkdir', 'a', undefined],
+    ['file_upload', 'a/f.txt', 5],
+    ['file_download', 'a/f.txt', undefined],
+    ['file_rename', 'a/f.txt', 'a/g.txt'],
+    ['file_delete', 'a', undefined],
+  ]);
+});
+test('audit: thao tác file thất bại không ghi thành công', async () => {
+  const cookie = await auth('gina@example.com');
+  await api('POST', '/delete', { cookie, json: { path: 'không-có' } });
+  await api('PUT', '/upload?path=big.bin', { cookie, body: 'x'.repeat(65) });
+  assert.deepEqual(events.filter((e) => e.email === 'gina@example.com'), []);
 });

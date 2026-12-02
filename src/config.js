@@ -29,7 +29,7 @@ export function loadConfig(env) {
     publicUrl: stripSlash(env.PUBLIC_URL),
     sessionSecret: env.SESSION_SECRET,
     workspaceRoot: expandHome(env.WORKSPACE_ROOT || '~/workspace/ssh'),
-    host: env.HOST || '0.0.0.0',
+    host: env.HOST || '127.0.0.1',
     port,
     uploadMaxBytes: uploadMaxMb * 1024 * 1024,
   };

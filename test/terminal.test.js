@@ -8,15 +8,18 @@ import { spawn as spawnProcess } from 'node:child_process';
 import WebSocket from 'ws';
 import { startServer } from '../src/server.js';
 import { startMockSso } from './helpers/mock-sso.js';
+import { createAuditLog } from '../src/audit.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let mock, srv, root, cookie;
+const events = [];
+const audit = createAuditLog((line) => events.push(JSON.parse(line)));
 const ssoConfig = () => ({ cvBaseUrl: mock.url, clientId: 'team-ssh', clientSecret: 'sec', publicUrl: 'http://term.test', sessionSecret: 'sess' });
 
 before(async () => {
   mock = await startMockSso({ clientId: 'team-ssh' });
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'team-ssh-test-')));
-  srv = await startServer({ ...ssoConfig(), host: '127.0.0.1', port: 0, shell: '/bin/sh', workspaceRoot: root });
+  srv = await startServer({ ...ssoConfig(), host: '127.0.0.1', port: 0, shell: '/bin/sh', workspaceRoot: root, audit });
   cookie = `ts_session=${await mock.mint()}`;
 });
 after(async () => {
@@ -240,4 +243,27 @@ test('client không trả pong thì bị ngắt và shell bị tắt', async () 
     await sleep(300);
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   });
+});
+
+test('audit: mở và đóng terminal được ghi kèm thư mục và IP', async () => {
+  const await_token = await mock.mint({ email: 'tess@example.com' });
+  const ws = await new Promise((resolve, reject) => {
+    const w = new WebSocket(wsUrl(), { headers: { cookie: `ts_session=${await_token}`, 'cf-connecting-ip': '117.7.0.31' } });
+    w.on('open', () => resolve(w));
+    w.on('error', reject);
+  });
+  await sleep(100);
+  const open = events.filter((e) => e.audit === 'terminal_open' && e.email === 'tess@example.com');
+  assert.equal(open.length, 1);
+  assert.equal(open[0].ip, '117.7.0.31');
+  assert.equal(open[0].cwd, path.join(root, 'tess'));
+  ws.close();
+  await sleep(300);
+  const close = events.filter((e) => e.audit === 'terminal_close' && e.email === 'tess@example.com');
+  assert.equal(close.length, 1);
+  assert.equal(typeof close[0].seconds, 'number');
+});
+test('audit: bị từ chối mở terminal được ghi', async () => {
+  await upgradeResult({ cookie: 'ts_session=garbage' });
+  assert.equal(events.filter((e) => e.audit === 'terminal_denied').at(-1).status, 401);
 });
