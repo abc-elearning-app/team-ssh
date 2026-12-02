@@ -10,11 +10,12 @@ export async function startServer({
   shell = process.env.SHELL || '/bin/bash',
   spawn,
   pingIntervalMs,
+  uploadMaxBytes = 1024 * 1024 * 1024,
   sso,
   ...ssoConfig
 }) {
   sso ??= createSso(ssoConfig);
-  const server = http.createServer(createApp({ sso }));
+  const server = http.createServer(createApp({ sso, workspaceRoot, uploadMaxBytes }));
   const terminal = attachTerminal(server, { sso, shell, workspaceRoot, spawn, pingIntervalMs });
 
   await new Promise((resolve, reject) => {

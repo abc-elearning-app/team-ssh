@@ -2,6 +2,7 @@ import { WebSocketServer } from 'ws';
 import pty from 'node-pty';
 import fs from 'node:fs';
 import path from 'node:path';
+import { originAllowed } from './origin.js';
 
 const MAX_DIM = 1000;
 
@@ -45,14 +46,6 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
     socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
     socket.destroy();
   };
-
-  // Trình duyệt luôn gửi Origin khi mở WebSocket. Chỉ nhận Origin trùng Host,
-  // để trang web khác (kể cả cùng máy, khác port) không dùng được cookie của người dùng.
-  function originAllowed(req) {
-    const origin = req.headers.origin;
-    if (!origin) return true;
-    try { return new URL(origin).host === req.headers.host; } catch { return false; }
-  }
 
   httpServer.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => {});

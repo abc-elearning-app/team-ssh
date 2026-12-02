@@ -1,17 +1,21 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createApp } from '../src/app.js';
 import { createSso } from '../src/sso.js';
 import { startMockSso } from './helpers/mock-sso.js';
 
-let mock, sso, server, base;
+let mock, sso, server, base, wsRoot;
 before(async () => {
   mock = await startMockSso({ clientId: 'team-ssh' });
   sso = createSso({ cvBaseUrl: mock.url, clientId: 'team-ssh', clientSecret: 'sec', publicUrl: 'http://term.test', sessionSecret: 'sess' });
-  await new Promise((r) => { server = createApp({ sso }).listen(0, '127.0.0.1', r); });
+  wsRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'app-files-')));
+  await new Promise((r) => { server = createApp({ sso, workspaceRoot: wsRoot, uploadMaxBytes: 64 }).listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(async () => { server.close(); await mock.close(); });
+after(async () => { server.close(); await mock.close(); fs.rmSync(wsRoot, { recursive: true, force: true }); });
 
 const get = (path, cookie) => fetch(base + path, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const setCookies = (r) => r.headers.getSetCookie();
@@ -109,4 +113,88 @@ test('phục vụ xterm và trang chủ', async () => {
   assert.equal((await get('/vendor/xterm/lib/xterm.js')).status, 200);
   assert.equal((await get('/vendor/addon-fit/lib/addon-fit.js')).status, 200);
   assert.equal((await get('/')).status, 200);
+});
+
+// ---- /api/files ----
+const auth = async (email = 'carol@example.com') => `ts_session=${await mock.mint({ email })}`;
+const api = async (method, p, { cookie, body, json, headers = {} } = {}) => {
+  const h = { ...headers };
+  if (cookie) h.cookie = cookie;
+  if (json !== undefined) { h['content-type'] = 'application/json'; body = JSON.stringify(json); }
+  return fetch(base + '/api/files' + p, { method, headers: h, body, redirect: 'manual' });
+};
+const q = (p) => encodeURIComponent(p);
+
+test('files: chưa đăng nhập thì 401', async () => {
+  assert.equal((await api('GET', '/list?path=')).status, 401);
+  assert.equal((await api('POST', '/mkdir', { json: { path: 'x' } })).status, 401);
+});
+test('files: email không ra username thì 403', async () => {
+  assert.equal((await api('GET', '/list?path=', { cookie: await auth('@x.com') })).status, 403);
+});
+test('files: list tạo folder gốc nếu chưa có', async () => {
+  const r = await api('GET', '/list?path=', { cookie: await auth() });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { path: '', entries: [] });
+  assert.ok(fs.statSync(path.join(wsRoot, 'carol')).isDirectory());
+});
+test('files: upload, list, download, rename, delete', async () => {
+  const cookie = await auth();
+  let r = await api('POST', '/mkdir', { cookie, json: { path: 'docs' } });
+  assert.equal(r.status, 201);
+  r = await api('PUT', `/upload?path=${q('docs/ghi chú.txt')}`, { cookie, body: 'xin chào' });
+  assert.equal(r.status, 201);
+  r = await api('PUT', `/upload?path=${q('docs/ghi chú.txt')}`, { cookie, body: 'lần 2' });
+  assert.equal(r.status, 409);
+  r = await api('PUT', `/upload?path=${q('docs/ghi chú.txt')}&overwrite=1`, { cookie, body: 'lần 2' });
+  assert.equal(r.status, 201);
+  const list = await (await api('GET', `/list?path=docs`, { cookie })).json();
+  assert.deepEqual(list.entries.map((e) => [e.name, e.type, e.size]), [['ghi chú.txt', 'file', Buffer.byteLength('lần 2')]]);
+  r = await api('GET', `/download?path=${q('docs/ghi chú.txt')}`, { cookie });
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), 'lần 2');
+  assert.match(r.headers.get('content-disposition'), /attachment/);
+  assert.match(r.headers.get('content-disposition'), /filename\*=UTF-8''ghi%20ch%C3%BA\.txt/);
+  r = await api('POST', '/rename', { cookie, json: { path: 'docs/ghi chú.txt', name: 'note.txt' } });
+  assert.equal(r.status, 200);
+  assert.ok(fs.existsSync(path.join(wsRoot, 'carol/docs/note.txt')));
+  r = await api('POST', '/delete', { cookie, json: { path: 'docs' } });
+  assert.equal(r.status, 200);
+  assert.ok(!fs.existsSync(path.join(wsRoot, 'carol/docs')));
+});
+test('files: download file ẩn và folder', async () => {
+  const cookie = await auth();
+  fs.writeFileSync(path.join(wsRoot, 'carol/.env'), 'A=1');
+  assert.equal(await (await api('GET', `/download?path=.env`, { cookie })).text(), 'A=1');
+  fs.mkdirSync(path.join(wsRoot, 'carol/d'), { recursive: true });
+  assert.equal((await api('GET', `/download?path=d`, { cookie })).status, 400);
+});
+test('files: upload vượt giới hạn thì 413', async () => {
+  const cookie = await auth();
+  assert.equal((await api('PUT', `/upload?path=big.bin`, { cookie, body: 'x'.repeat(65) })).status, 413);
+  assert.ok(!fs.existsSync(path.join(wsRoot, 'carol/big.bin')));
+});
+test('files: không đọc được folder của người khác', async () => {
+  fs.mkdirSync(path.join(wsRoot, 'dave'), { recursive: true });
+  fs.writeFileSync(path.join(wsRoot, 'dave/secret.txt'), 's');
+  const cookie = await auth();
+  assert.equal((await api('GET', `/list?path=${q('../dave')}`, { cookie })).status, 403);
+  assert.equal((await api('GET', `/download?path=${q('../dave/secret.txt')}`, { cookie })).status, 403);
+  assert.equal((await api('POST', '/delete', { cookie, json: { path: '../dave' } })).status, 403);
+  assert.equal((await api('POST', '/delete', { cookie, json: { path: '' } })).status, 400);
+  assert.ok(fs.existsSync(path.join(wsRoot, 'dave/secret.txt')));
+});
+test('files: Origin lạ với thao tác thay đổi thì 403', async () => {
+  const cookie = await auth();
+  const headers = { origin: 'http://evil.example' };
+  assert.equal((await api('POST', '/mkdir', { cookie, headers, json: { path: 'pwn' } })).status, 403);
+  assert.equal((await api('PUT', '/upload?path=pwn.txt', { cookie, headers, body: 'x' })).status, 403);
+  assert.ok(!fs.existsSync(path.join(wsRoot, 'carol/pwn')));
+  assert.equal((await api('POST', '/mkdir', { cookie, headers: { origin: base }, json: { path: 'ok-dir' } })).status, 201);
+});
+test('files: body JSON hỏng hoặc thiếu path thì 400', async () => {
+  const cookie = await auth();
+  assert.equal((await api('POST', '/mkdir', { cookie, body: '{bad', headers: { 'content-type': 'application/json' } })).status, 400);
+  assert.equal((await api('POST', '/rename', { cookie, json: { path: 'x' } })).status, 400);
+  assert.equal((await api('GET', '/list', { cookie })).status, 200);
 });

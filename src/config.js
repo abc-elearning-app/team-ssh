@@ -16,6 +16,12 @@ export function loadConfig(env) {
     if (!/^\d+$/.test(env.PORT) || port > 65535) throw new Error('PORT must be an integer 0-65535');
   }
 
+  let uploadMaxMb = 1024;
+  if (env.UPLOAD_MAX_MB !== undefined && env.UPLOAD_MAX_MB !== '') {
+    uploadMaxMb = Number(env.UPLOAD_MAX_MB);
+    if (!/^\d+$/.test(env.UPLOAD_MAX_MB) || uploadMaxMb < 1) throw new Error('UPLOAD_MAX_MB must be a positive integer');
+  }
+
   return {
     cvBaseUrl: stripSlash(env.CV_BASE_URL),
     clientId: env.CV_CLIENT_ID,
@@ -25,5 +31,6 @@ export function loadConfig(env) {
     workspaceRoot: expandHome(env.WORKSPACE_ROOT || '~/workspace/ssh'),
     host: env.HOST || '0.0.0.0',
     port,
+    uploadMaxBytes: uploadMaxMb * 1024 * 1024,
   };
 }

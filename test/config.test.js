@@ -26,6 +26,7 @@ test('giá trị mặc định và bỏ / cuối', () => {
     workspaceRoot: path.join(os.homedir(), 'workspace', 'ssh'),
     host: '0.0.0.0',
     port: 7681,
+    uploadMaxBytes: 1024 * 1024 * 1024,
   });
 });
 test('WORKSPACE_ROOT mở rộng ~', () => {
@@ -35,4 +36,8 @@ test('WORKSPACE_ROOT mở rộng ~', () => {
 test('PORT không hợp lệ thì báo lỗi gọn', () => {
   for (const PORT of ['abc', '70000', '-1', '1.5']) assert.throws(() => loadConfig({ ...base, PORT }), /PORT must be an integer 0-65535/);
   assert.equal(loadConfig({ ...base, PORT: '0' }).port, 0);
+});
+test('UPLOAD_MAX_MB', () => {
+  assert.equal(loadConfig({ ...base, UPLOAD_MAX_MB: '5' }).uploadMaxBytes, 5 * 1024 * 1024);
+  for (const UPLOAD_MAX_MB of ['0', 'abc', '-1']) assert.throws(() => loadConfig({ ...base, UPLOAD_MAX_MB }), /UPLOAD_MAX_MB must be a positive integer/);
 });

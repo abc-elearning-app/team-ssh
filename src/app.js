@@ -1,11 +1,12 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { serializeCookie, parseCookies } from './cookies.js';
+import { filesRouter } from './files-routes.js';
 import { NoAccessError, SESSION_COOKIE, TX_COOKIE, TX_TTL_SECONDS } from './sso.js';
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 
-export function createApp({ sso }) {
+export function createApp({ sso, workspaceRoot, uploadMaxBytes }) {
   const app = express();
   app.disable('x-powered-by');
   const secure = sso.secureCookies;
@@ -56,6 +57,8 @@ export function createApp({ sso }) {
     if (!user) return res.json({ authenticated: false });
     res.json({ authenticated: true, user: { email: user.email, name: user.name, username: user.username } });
   });
+
+  app.use('/api/files', filesRouter({ sso, workspaceRoot, uploadMaxBytes }));
 
   app.use('/vendor/xterm', express.static(root('node_modules/@xterm/xterm')));
   app.use('/vendor/addon-fit', express.static(root('node_modules/@xterm/addon-fit')));
