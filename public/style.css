@@ -1,0 +1,10 @@
+html, body { margin: 0; height: 100%; background: #1e1e1e; color: #ddd; font-family: system-ui, sans-serif; }
+[hidden] { display: none !important; }
+#login { display: flex; flex-direction: column; gap: 12px; width: 280px; margin: 20vh auto 0; }
+#login h1 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+#login input, #login button { font: inherit; padding: 10px 12px; border-radius: 6px; border: 1px solid #444; }
+#login input { background: #111; color: #eee; }
+#login button { background: #2d6cdf; color: #fff; border-color: #2d6cdf; cursor: pointer; }
+#login button:disabled { opacity: .6; cursor: default; }
+#error { margin: 0; min-height: 1.2em; color: #f66; font-size: 14px; }
+#terminal { position: fixed; inset: 0; padding: 6px; box-sizing: border-box; }

@@ -1,1 +1,22 @@
-<!doctype html><title>team-ssh</title>
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>team-ssh</title>
+  <link rel="stylesheet" href="/vendor/xterm/css/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <form id="login" hidden>
+    <h1>team-ssh</h1>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" autofocus required>
+    <button type="submit">Mở terminal</button>
+    <p id="error" role="alert"></p>
+  </form>
+  <div id="terminal" hidden></div>
+  <script src="/vendor/xterm/lib/xterm.js"></script>
+  <script src="/vendor/addon-fit/lib/addon-fit.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
