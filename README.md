@@ -79,6 +79,7 @@ Mỗi sự kiện được in ra stdout dưới dạng một dòng JSON, nên n�
 
 - `ip` lấy từ header `CF-Connecting-IP` (IP thật khi đi qua Cloudflare). Header này chỉ đáng tin khi app nghe `127.0.0.1`.
 - Nội dung lệnh gõ trong terminal **không** được ghi, vì có thể chứa password.
+- **Log này không chống được người dùng terminal sửa.** Mọi shell chạy cùng OS user với pm2, nên ai có terminal cũng sửa hoặc xoá được `~/.pm2/logs/team-ssh-out.log` (hay `pm2 flush`). Họ cũng gọi thẳng được `http://127.0.0.1:7681` từ shell với `CF-Connecting-IP` giả. Log chỉ đáng tin khi không ai cố tình xoá dấu vết. Muốn chắc chắn thì đẩy log ra máy khác (log collector, syslog từ xa) hoặc chạy shell bằng OS user riêng.
 
 Xem và lọc log:
 
