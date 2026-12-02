@@ -1,6 +1,6 @@
 # team-ssh
 
-Mở terminal của máy chủ ngay trên trình duyệt, đăng nhập bằng SSO của công ty. Đăng nhập xong, mỗi người vào thẳng shell trong folder riêng `~/workspace/team-ssh/{username}`.
+Mở terminal của máy chủ ngay trên trình duyệt, đăng nhập bằng SSO của công ty. Đăng nhập xong, mỗi người vào thẳng shell trong folder riêng `~/workspace/ssh/{username}`.
 
 > **Không cô lập giữa các người dùng.** Tất cả shell chạy dưới cùng một user hệ điều hành (user đang chạy pm2). Folder riêng chỉ là thư mục mặc định khi mở terminal: ai cũng `cd` được sang folder người khác, và mọi người dùng chung `~/.claude`, `~/.gitconfig`, SSH key, v.v. Chỉ cấp quyền cho người bạn tin tưởng với toàn bộ user đó.
 
@@ -27,7 +27,7 @@ Xem log bằng `pm2 logs team-ssh`. Sau khi sửa `.env`, chạy `pm2 restart te
 | `CV_CLIENT_SECRET` | có | Secret do SSO cấp |
 | `PUBLIC_URL` | có | URL người dùng mở, không có `/` cuối. Callback sẽ là `${PUBLIC_URL}/sso/callback` |
 | `SESSION_SECRET` | có | Chuỗi ngẫu nhiên dài (`openssl rand -hex 32`) |
-| `WORKSPACE_ROOT` | không | Mặc định `~/workspace/team-ssh` |
+| `WORKSPACE_ROOT` | không | Mặc định `~/workspace/ssh` |
 | `HOST` | không | Mặc định `0.0.0.0`. Đặt `127.0.0.1` khi chạy sau reverse proxy |
 | `PORT` | không | Mặc định `7681` |
 

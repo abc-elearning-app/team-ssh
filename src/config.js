@@ -22,7 +22,7 @@ export function loadConfig(env) {
     clientSecret: env.CV_CLIENT_SECRET,
     publicUrl: stripSlash(env.PUBLIC_URL),
     sessionSecret: env.SESSION_SECRET,
-    workspaceRoot: expandHome(env.WORKSPACE_ROOT || '~/workspace/team-ssh'),
+    workspaceRoot: expandHome(env.WORKSPACE_ROOT || '~/workspace/ssh'),
     host: env.HOST || '0.0.0.0',
     port,
   };

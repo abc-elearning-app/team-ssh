@@ -23,7 +23,7 @@ test('giá trị mặc định và bỏ / cuối', () => {
     clientSecret: 'sec',
     publicUrl: 'https://term.example',
     sessionSecret: 'sess',
-    workspaceRoot: path.join(os.homedir(), 'workspace', 'team-ssh'),
+    workspaceRoot: path.join(os.homedir(), 'workspace', 'ssh'),
     host: '0.0.0.0',
     port: 7681,
   });
