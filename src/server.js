@@ -1,21 +1,20 @@
 import http from 'node:http';
-import os from 'node:os';
 import { createApp } from './app.js';
-import { createAuth } from './auth.js';
+import { createSso } from './sso.js';
 import { attachTerminal } from './terminal.js';
 
 export async function startServer({
-  password,
   host,
   port,
-  loginDelayMs,
+  workspaceRoot,
   shell = process.env.SHELL || '/bin/bash',
-  cwd = os.homedir(),
   spawn,
+  sso,
+  ...ssoConfig
 }) {
-  const auth = createAuth(password);
-  const server = http.createServer(createApp({ auth, loginDelayMs }));
-  const terminal = attachTerminal(server, { auth, shell, cwd, spawn });
+  sso ??= createSso(ssoConfig);
+  const server = http.createServer(createApp({ sso }));
+  const terminal = attachTerminal(server, { sso, shell, workspaceRoot, spawn });
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);

@@ -1,6 +1,7 @@
 import { WebSocketServer } from 'ws';
 import pty from 'node-pty';
-import { SESSION_COOKIE, parseCookies } from './auth.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const MAX_DIM = 1000;
 const isDim = (n) => Number.isInteger(n) && n > 0 && n <= MAX_DIM;
@@ -14,7 +15,7 @@ function parseMessage(raw) {
   return null;
 }
 
-export function attachTerminal(httpServer, { auth, shell, cwd, spawn = pty.spawn }) {
+export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = pty.spawn }) {
   const wss = new WebSocketServer({ noServer: true });
   const terms = new Set();
 
@@ -31,20 +32,25 @@ export function attachTerminal(httpServer, { auth, shell, cwd, spawn = pty.spawn
     try { return new URL(origin).host === req.headers.host; } catch { return false; }
   }
 
-  httpServer.on('upgrade', (req, socket, head) => {
+  httpServer.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => {});
     try {
       if (req.url.split('?')[0] !== '/ws') return socket.destroy();
-      const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
-      if (!auth.isValidSession(token)) return reject(socket, '401 Unauthorized');
       if (!originAllowed(req)) return reject(socket, '403 Forbidden');
-      wss.handleUpgrade(req, socket, head, (ws) => openTerminal(ws));
-    } catch {
+      const user = await sso.authenticate(req.headers.cookie);
+      if (socket.destroyed) return;
+      if (!user) return reject(socket, '401 Unauthorized');
+      if (!user.username) return reject(socket, '403 Forbidden');
+      const dir = path.join(workspaceRoot, user.username);
+      fs.mkdirSync(dir, { recursive: true });
+      wss.handleUpgrade(req, socket, head, (ws) => openTerminal(ws, dir, user));
+    } catch (err) {
+      console.error(`[terminal] upgrade failed: ${err.message}`);
       socket.destroy();
     }
   });
 
-  function openTerminal(ws) {
+  function openTerminal(ws, cwd, user) {
     ws.on('error', () => {}); // frame lỗi: ws tự đóng, handler 'close' sẽ kill pty
     let term;
     try {
@@ -53,7 +59,7 @@ export function attachTerminal(httpServer, { auth, shell, cwd, spawn = pty.spawn
         cols: 80,
         rows: 24,
         cwd,
-        env: { ...process.env, TERM: 'xterm-256color' },
+        env: { ...process.env, TERM: 'xterm-256color', PWD: cwd, TEAM_SSH_USER: user.email },
       });
     } catch (err) {
       console.error(`Không mở được shell ${shell}: ${err.message}`);

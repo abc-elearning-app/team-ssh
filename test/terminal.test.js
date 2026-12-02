@@ -1,27 +1,40 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { spawn as spawnProcess } from 'node:child_process';
 import WebSocket from 'ws';
 import { startServer } from '../src/server.js';
+import { startMockSso } from './helpers/mock-sso.js';
 
-let srv, wsUrl, cookie;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let mock, srv, root, cookie;
+const ssoConfig = () => ({ cvBaseUrl: mock.url, clientId: 'team-ssh', clientSecret: 'sec', publicUrl: 'http://term.test', sessionSecret: 'sess' });
+
 before(async () => {
-  srv = await startServer({ password: 'pw', host: '127.0.0.1', port: 0, loginDelayMs: 0, shell: '/bin/sh' });
-  wsUrl = srv.url.replace('http', 'ws') + '/ws';
-  const r = await fetch(`${srv.url}/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"password":"pw"}' });
-  cookie = r.headers.get('set-cookie').split(';')[0];
+  mock = await startMockSso({ clientId: 'team-ssh' });
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'team-ssh-test-')));
+  srv = await startServer({ ...ssoConfig(), host: '127.0.0.1', port: 0, shell: '/bin/sh', workspaceRoot: root });
+  cookie = `ts_session=${await mock.mint()}`;
 });
-after(() => srv.close());
+after(async () => {
+  await srv.close();
+  await mock.close();
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
-const rejectedStatus = (headers) => new Promise((resolve) => {
-  const ws = new WebSocket(wsUrl, { headers });
+const wsUrl = (s = srv) => s.url.replace('http', 'ws') + '/ws';
+const upgradeResult = (headers, s = srv) => new Promise((resolve) => {
+  const ws = new WebSocket(wsUrl(s), { headers });
   ws.on('unexpected-response', (_req, res) => resolve(res.statusCode));
   ws.on('open', () => { ws.close(); resolve('opened'); });
-  ws.on('error', () => {});
+  ws.on('error', () => resolve('error'));
 });
-
-function connect() {
+function connect(c = cookie) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(wsUrl, { headers: { cookie } });
+    const ws = new WebSocket(wsUrl(), { headers: { cookie: c } });
     ws.output = '';
     ws.on('message', (d) => { ws.output += d.toString(); });
     ws.on('open', () => resolve(ws));
@@ -34,16 +47,37 @@ async function waitFor(ws, re, ms = 5000) {
   while (Date.now() < end) {
     const m = ws.output.match(re);
     if (m) return m;
-    await new Promise((r) => setTimeout(r, 20));
+    await sleep(20);
   }
   throw new Error(`timeout waiting for ${re}; got: ${JSON.stringify(ws.output)}`);
 }
 
-test('không có cookie thì upgrade bị từ chối với 401', async () => {
-  assert.equal(await rejectedStatus({}), 401);
+test('không có token thì 401', async () => assert.equal(await upgradeResult({}), 401));
+test('token sai thì 401', async () => assert.equal(await upgradeResult({ cookie: 'ts_session=garbage' }), 401));
+test('token của user không có grant thì 401', async () => {
+  assert.equal(await upgradeResult({ cookie: `ts_session=${await mock.mint({ services: ['hero'] })}` }), 401);
 });
-test('cookie lạ (giả lập server restart) thì 401', async () => {
-  assert.equal(await rejectedStatus({ cookie: 'ts_session=deadbeef' }), 401);
+test('Origin khác host thì 403', async () => {
+  assert.equal(await upgradeResult({ cookie, origin: 'http://evil.example' }), 403);
+  assert.equal(await upgradeResult({ cookie, origin: 'http://127.0.0.1:8080' }), 403);
+  assert.equal(await upgradeResult({ cookie, origin: new URL(srv.url).origin }), 'opened');
+});
+test('email không ra được username thì 403', async () => {
+  assert.equal(await upgradeResult({ cookie: `ts_session=${await mock.mint({ email: '@x.com' })}` }), 403);
+});
+test('shell mở trong folder riêng của user, folder được tạo', async () => {
+  const ws = await connect();
+  send(ws, 'pwd\n');
+  await waitFor(ws, new RegExp(`${path.join(root, 'alice').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\r?\\n`));
+  assert.ok(fs.statSync(path.join(root, 'alice')).isDirectory());
+  ws.close();
+});
+test('email chứa ../ vẫn nằm trong WORKSPACE_ROOT', async () => {
+  const ws = await connect(`ts_session=${await mock.mint({ email: '../evil@x.com' })}`);
+  send(ws, 'pwd\n');
+  await waitFor(ws, new RegExp(`${path.join(root, 'evil').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\r?\\n`));
+  assert.ok(!fs.existsSync(path.join(path.dirname(root), 'evil')));
+  ws.close();
 });
 test('echo hello trả lại hello', async () => {
   const ws = await connect();
@@ -80,7 +114,7 @@ test('đóng WS thì pty bị kill', async () => {
   send(ws, 'echo PID=$$\n');
   const pid = Number((await waitFor(ws, /PID=(\d+)/))[1]);
   ws.close();
-  await new Promise((r) => setTimeout(r, 500));
+  await sleep(500);
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 });
 test('path khác /ws bị từ chối', async () => {
@@ -91,38 +125,41 @@ test('path khác /ws bị từ chối', async () => {
   });
   assert.equal(status, 'rejected');
 });
-test('shell không tồn tại thì WS đóng chứ không treo', async () => {
-  await expectClosed({ shell: '/nonexistent/shell' });
-});
-test('spawn ném lỗi thì WS đóng với 1011, server không crash', async () => {
-  const code = await expectClosed({ spawn: () => { throw new Error('posix_spawnp failed.'); } });
-  assert.equal(code, 1011);
-});
-async function expectClosed(opts) {
-  const bad = await startServer({ password: 'pw', host: '127.0.0.1', port: 0, loginDelayMs: 0, shell: '/bin/sh', ...opts });
-  try {
-    const r = await fetch(`${bad.url}/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"password":"pw"}' });
-    const c = r.headers.get('set-cookie').split(';')[0];
-    const code = await new Promise((resolve, reject) => {
-      const ws = new WebSocket(bad.url.replace('http', 'ws') + '/ws', { headers: { cookie: c } });
-      ws.on('close', (code) => resolve(code));
-      ws.on('error', () => {});
-      setTimeout(() => reject(new Error('WS không đóng sau 5s')), 5000);
-    });
-    assert.ok(code >= 1000);
-    return code;
-  } finally {
-    await bad.close();
-  }
-}
 
-import net from 'node:net';
-import { spawn as spawnProcess } from 'node:child_process';
+async function withServer(opts, fn) {
+  const s = await startServer({ ...ssoConfig(), host: '127.0.0.1', port: 0, shell: '/bin/sh', workspaceRoot: root, ...opts });
+  try { return await fn(s); } finally { await s.close(); }
+}
+const closeCode = (s, c) => new Promise((resolve, reject) => {
+  const ws = new WebSocket(wsUrl(s), { headers: { cookie: c } });
+  ws.on('close', (code) => resolve(code));
+  ws.on('error', () => {});
+  setTimeout(() => reject(new Error('WS không đóng sau 5s')), 5000);
+});
+test('shell không tồn tại thì WS đóng chứ không treo', async () => {
+  await withServer({ shell: '/nonexistent/shell' }, async (s) => assert.ok((await closeCode(s, cookie)) >= 1000));
+});
+test('spawn ném lỗi thì WS đóng với 1011', async () => {
+  await withServer({ spawn: () => { throw new Error('posix_spawnp failed.'); } }, async (s) => assert.equal(await closeCode(s, cookie), 1011));
+});
+test('JWKS không tới được thì 401 trong 5s', async () => {
+  const dead = await startMockSso({ clientId: 'team-ssh' });
+  const token = await dead.mint();
+  await dead.close();
+  await withServer({ cvBaseUrl: dead.url }, async (s) => {
+    const t0 = Date.now();
+    assert.equal(await upgradeResult({ cookie: `ts_session=${token}` }, s), 401);
+    assert.ok(Date.now() - t0 < 5000);
+  });
+});
 
 // Server chạy trong process con: crash thật sẽ làm process con thoát.
 async function startChild() {
   const child = spawnProcess(process.execPath, ['src/index.js'], {
-    env: { ...process.env, TERM_PASSWORD: 'pw', HOST: '127.0.0.1', PORT: '0' },
+    env: {
+      ...process.env, CV_BASE_URL: mock.url, CV_CLIENT_ID: 'team-ssh', CV_CLIENT_SECRET: 'sec',
+      PUBLIC_URL: 'http://term.test', SESSION_SECRET: 'sess', WORKSPACE_ROOT: root, HOST: '127.0.0.1', PORT: '0',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const url = await new Promise((resolve, reject) => {
@@ -130,38 +167,35 @@ async function startChild() {
     child.stdout.on('data', (d) => { out += d; const m = out.match(/on (http:\S+)/); if (m) resolve(m[1]); });
     child.on('exit', () => reject(new Error('child exited early')));
   });
-  const r = await fetch(`${url}/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"password":"pw"}' });
-  return { child, url, port: Number(new URL(url).port), cookie: r.headers.get('set-cookie').split(';')[0] };
+  return { child, url, port: Number(new URL(url).port) };
 }
-const handshake = (path, extra = '') =>
-  `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+const handshake = (p, extra = '') =>
+  `GET ${p} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
   `Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n${extra}\r\n`;
-async function survives(c, act) {
+async function survives(act) {
+  const c = await startChild();
   const s = net.connect(c.port, '127.0.0.1');
   s.on('error', () => {});
   await act(s);
-  await new Promise((r) => setTimeout(r, 300));
+  await sleep(500);
   s.destroy();
   const alive = c.child.exitCode === null && (await fetch(`${c.url}/api/session`)).status === 200;
   c.child.kill();
   return alive;
 }
-
 test('URL upgrade dị dạng không làm crash server', async () => {
-  const c = await startChild();
-  assert.equal(await survives(c, async (s) => s.write(handshake('http://['))), true);
+  assert.equal(await survives(async (s) => s.write(handshake('http://['))), true);
 });
 test('frame không mask từ client không làm crash server', async () => {
-  const c = await startChild();
-  assert.equal(await survives(c, async (s) => {
-    s.write(handshake('/ws', `Cookie: ${c.cookie}\r\n`));
+  assert.equal(await survives(async (s) => {
+    s.write(handshake('/ws', `Cookie: ${cookie}\r\n`));
     await new Promise((r) => s.once('data', r));
     s.write(Buffer.from([0x81, 0x01, 0x61]));
   }), true);
 });
-test('Origin khác host thì upgrade bị từ chối 403', async () => {
-  assert.equal(await rejectedStatus({ cookie, origin: 'http://evil.example' }), 403);
-  const port = new URL(srv.url).port;
-  assert.equal(await rejectedStatus({ cookie, origin: `http://127.0.0.1:8080` }), 403);
-  assert.equal(await rejectedStatus({ cookie, origin: `http://127.0.0.1:${port}` }), 'opened');
+test('đóng socket trong lúc đang verify token không làm crash server', async () => {
+  assert.equal(await survives(async (s) => {
+    s.write(handshake('/ws', `Cookie: ${cookie}\r\n`));
+    s.destroy();
+  }), true);
 });

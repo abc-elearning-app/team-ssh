@@ -10,4 +10,4 @@ try {
 }
 
 const { url } = await startServer(config);
-console.log(`Web terminal on ${url}`);
+console.log(`Web terminal on ${url} (workspace: ${config.workspaceRoot})`);
