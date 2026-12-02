@@ -198,3 +198,12 @@ test('files: body JSON hỏng hoặc thiếu path thì 400', async () => {
   assert.equal((await api('POST', '/rename', { cookie, json: { path: 'x' } })).status, 400);
   assert.equal((await api('GET', '/list', { cookie })).status, 200);
 });
+test('files: HEAD download để trình duyệt kiểm tra trước khi tải', async () => {
+  const cookie = await auth();
+  fs.writeFileSync(path.join(wsRoot, 'carol/h.txt'), 'abc');
+  assert.equal((await api('HEAD', `/download?path=h.txt`)).status, 401);
+  const r = await api('HEAD', `/download?path=h.txt`, { cookie });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-length'), '3');
+  assert.equal((await api('HEAD', `/download?path=nope.txt`, { cookie })).status, 404);
+});

@@ -1,4 +1,5 @@
-import { test, beforeEach, afterEach } from 'node:test';
+import { test, beforeEach, afterEach, mock } from 'node:test';
+import fsp from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -116,4 +117,27 @@ test('removeEntry symlink thì chỉ xoá link, không đụng tới đích', as
 test('removeEntry symlink ra ngoài vẫn bị chặn', async () => {
   assert.equal(await status(removeEntry(root, 'link-out')), 403);
   assert.ok(fs.existsSync(path.join(outside, 'secret.txt')));
+});
+
+test('root là đường dẫn tương đối vẫn dùng được', async () => {
+  const rel = path.relative(process.cwd(), root);
+  const r = await listDir(rel, '');
+  assert.ok(r.entries.some((e) => e.name === 'a.txt'));
+  assert.equal(await status(resolveExisting(rel, '../bob')), 403);
+  assert.equal(await status(removeEntry(rel, '')), 400);
+  assert.ok(fs.existsSync(root));
+});
+test('entry biến mất giữa lúc liệt kê thì bị bỏ qua, không làm hỏng cả danh sách', async () => {
+  const real = fsp.lstat;
+  const m = mock.method(fsp, 'lstat', async (p, ...rest) => {
+    if (path.basename(p) === 'a.txt') throw Object.assign(new Error('gone'), { code: 'ENOENT' });
+    return real(p, ...rest);
+  });
+  try {
+    const r = await listDir(root, '');
+    assert.ok(!r.entries.some((e) => e.name === 'a.txt'));
+    assert.ok(r.entries.some((e) => e.name === 'src'));
+  } finally {
+    m.mock.restore();
+  }
 });

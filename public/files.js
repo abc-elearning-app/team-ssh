@@ -117,8 +117,18 @@ export function createFilePanel(root) {
     listEl.replaceChildren(...rows);
   }
 
-  function download(e) {
-    const a = el('a', { href: api(`/download?path=${q(joinPath(cwd, e.name))}`), download: e.name });
+  // Kiểm tra trước bằng HEAD: nếu phiên hết hạn hoặc file đã mất, báo lỗi thay vì để trình duyệt
+  // lưu nội dung JSON báo lỗi dưới tên file.
+  async function download(e) {
+    const url = api(`/download?path=${q(joinPath(cwd, e.name))}`);
+    try {
+      const res = await fetch(url, { method: 'HEAD' });
+      if (!res.ok) throw Object.assign(new Error(res.status === 404 ? 'file không còn tồn tại' : `HTTP ${res.status}`), { status: res.status });
+    } catch (err) {
+      if (err.status === 404) refresh();
+      return handleError(err, 'Tải về');
+    }
+    const a = el('a', { href: url, download: e.name });
     document.body.append(a);
     a.click();
     a.remove();
