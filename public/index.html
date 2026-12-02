@@ -8,13 +8,13 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <form id="login" hidden>
+  <main id="login" hidden>
     <h1>team-ssh</h1>
-    <input id="password" type="password" placeholder="Password" autocomplete="current-password" autofocus required>
-    <button type="submit">Mở terminal</button>
+    <a id="sso" class="button" href="/sso/login">Đăng nhập với SSO</a>
     <p id="error" role="alert"></p>
-  </form>
+  </main>
   <div id="terminal" hidden></div>
+  <a id="logout" href="/sso/logout" hidden>Đăng xuất</a>
   <script src="/vendor/xterm/lib/xterm.js"></script>
   <script src="/vendor/addon-fit/lib/addon-fit.js"></script>
   <script src="/app.js"></script>

@@ -1,37 +1,66 @@
 # team-ssh
 
-Mở terminal của máy server ngay trên trình duyệt. Chỉ có một password chung, không có tài khoản user.
+Mở terminal của máy chủ ngay trên trình duyệt, đăng nhập bằng SSO của công ty. Đăng nhập xong, mỗi người vào thẳng shell trong folder riêng `~/workspace/team-ssh/{username}`.
 
-## Chạy
+> **Không cô lập giữa các người dùng.** Tất cả shell chạy dưới cùng một user hệ điều hành (user đang chạy pm2). Folder riêng chỉ là thư mục mặc định khi mở terminal: ai cũng `cd` được sang folder người khác, và mọi người dùng chung `~/.claude`, `~/.gitconfig`, SSH key, v.v. Chỉ cấp quyền cho người bạn tin tưởng với toàn bộ user đó.
 
-Yêu cầu Node.js 20+.
+## Cài đặt
+
+Yêu cầu Node.js 20.6 trở lên (để dùng `--env-file`), pm2, và chạy trên Linux hoặc macOS.
 
 ```bash
 npm install
-TERM_PASSWORD='đặt-password-mạnh' npm start
-# Web terminal on http://0.0.0.0:7681
+cp .env.example .env      # rồi điền giá trị
+npm i -g pm2
+pm2 start ecosystem.config.cjs
+pm2 save && pm2 startup   # tự chạy lại khi máy khởi động
 ```
 
-Mở `http://<ip-máy>:7681`, nhập password là có shell. Mỗi tab trình duyệt là một shell riêng, đóng tab thì shell bị tắt.
+Xem log bằng `pm2 logs team-ssh`. Sau khi sửa `.env`, chạy `pm2 restart team-ssh`.
 
-| Biến | Mặc định | Ý nghĩa |
+## Cấu hình (`.env`)
+
+| Biến | Bắt buộc | Ý nghĩa |
 |---|---|---|
-| `TERM_PASSWORD` | (bắt buộc) | Password để vào |
-| `HOST` | `0.0.0.0` | Địa chỉ lắng nghe. Đặt `127.0.0.1` để chỉ dùng trên máy này |
-| `PORT` | `7681` | Cổng |
+| `CV_BASE_URL` | có | Gốc API SSO, production là `https://sso-api.abc-elearning.org` |
+| `CV_CLIENT_ID` | có | Slug của service trên SSO, ví dụ `team-ssh` |
+| `CV_CLIENT_SECRET` | có | Secret do SSO cấp |
+| `PUBLIC_URL` | có | URL người dùng mở, không có `/` cuối. Callback sẽ là `${PUBLIC_URL}/sso/callback` |
+| `SESSION_SECRET` | có | Chuỗi ngẫu nhiên dài (`openssl rand -hex 32`) |
+| `WORKSPACE_ROOT` | không | Mặc định `~/workspace/team-ssh` |
+| `HOST` | không | Mặc định `0.0.0.0`. Đặt `127.0.0.1` khi chạy sau reverse proxy |
+| `PORT` | không | Mặc định `7681` |
 
-Shell lấy từ `$SHELL` (mặc định `/bin/bash`), bắt đầu ở thư mục home.
+## Việc admin SSO cần làm (một lần)
 
-## Bảo mật: đọc trước khi dùng
+1. **Tạo service** trong SSO UI (Services → Tạo):
+   - slug: `team-ssh`, khớp với `CV_CLIENT_ID`
+   - type: `internal`
+   - `callback_url`: **đúng từng ký tự** `${PUBLIC_URL}/sso/callback`
+   - `login_url`: `${PUBLIC_URL}/`
+2. **Thêm host** của `PUBLIC_URL` vào env `CV_ALLOWED_REDIRECT_HOSTS` của SSO, rồi **restart SSO**.
+3. **Rotate secret**, rồi copy vào `CV_CLIENT_SECRET`.
+4. **Cấp grant** `team-ssh` cho từng người được dùng. Không cần provisioning.
 
-- **Ai có password là có toàn quyền shell**, với quyền của user đang chạy `npm start`. Đừng chạy bằng `root`.
-- **Server dùng HTTP thường**, nên password và mọi thứ bạn gõ đều đi qua mạng mà không được mã hoá. Trong mạng LAN tin cậy thì chấp nhận được. Nếu mở ra internet, hãy đặt sau reverse proxy có HTTPS (Caddy, nginx) hoặc Cloudflare Tunnel, và đặt `HOST=127.0.0.1`.
-- Server chỉ nhận WebSocket có `Origin` trùng với `Host`, để trang web khác (kể cả cùng máy, khác port) không mượn được cookie của bạn. Nếu đặt sau nginx, phải giữ nguyên Host: `proxy_set_header Host $host;` cùng `Upgrade` và `Connection`. Caddy giữ Host sẵn.
-- Login sai bị xếp hàng, mỗi lần chờ 1 giây, nên gửi song song không giúp dò password nhanh hơn. Đổi lại, khi có người đang dò thì login đúng cũng phải chờ tới lượt.
-- Session nằm trong bộ nhớ, nên restart server thì mọi người phải nhập lại password.
+Các lỗi hay gặp như `redirect_uri không khớp` hay `host không được phép` được liệt kê trong tài liệu `sso-service-integration-generic.md`, mục 2.
+
+## Hoạt động thế nào
+
+- **Đăng nhập:** bấm "Đăng nhập với SSO", đi qua luồng PKCE. Sau đó cookie `ts_session` chứa access token (hạn 24h), được verify offline qua JWKS của SSO.
+- **Username:** lấy từ phần trước `@` của email, chuyển chữ thường, chỉ giữ `a-z 0-9 . _ -`. Ví dụ `Hiep.NX@…` thành `hiep.nx`.
+- **Folder riêng:** folder được tạo tự động ở lần đầu đăng nhập. Mỗi tab trình duyệt là một shell riêng, đóng tab thì shell bị tắt.
+- **Thu hồi quyền:** grant bị thu hồi trên SSO chỉ có hiệu lực khi token hết hạn, chậm nhất là 24h. Shell đang mở không bị cắt.
+
+## Bảo mật
+
+- **Dùng HTTPS.** Đặt app sau reverse proxy có TLS (Caddy, nginx) hoặc Cloudflare Tunnel, và đặt `HOST=127.0.0.1`. Khi `PUBLIC_URL` là `https://`, cookie tự có cờ `Secure`.
+- **Giữ nguyên Host khi qua proxy.** Server chỉ nhận WebSocket có `Origin` trùng với `Host`. Với nginx, cần thêm `proxy_set_header Host $host;`, kèm `Upgrade` và `Connection` cho WebSocket. Caddy giữ Host sẵn.
+- **Đừng chạy pm2 bằng `root`.** Mọi người dùng terminal đều có toàn quyền của user chạy pm2.
 
 ## Test
 
 ```bash
 npm test
 ```
+
+Test dựng một SSO giả, với JWKS và endpoint token, nên không cần kết nối tới SSO thật.

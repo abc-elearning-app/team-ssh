@@ -1,40 +1,29 @@
-const form = document.getElementById('login');
-const input = document.getElementById('password');
+const loginEl = document.getElementById('login');
 const errorEl = document.getElementById('error');
-const button = form.querySelector('button');
+const ssoLink = document.getElementById('sso');
+const logoutEl = document.getElementById('logout');
 const container = document.getElementById('terminal');
 
-function showLogin(message = '') {
+const ERRORS = {
+  no_access: 'Tài khoản chưa được cấp quyền vào team-ssh',
+  login_failed: 'Đăng nhập thất bại, thử lại',
+  expired: 'Phiên đã hết hạn, đăng nhập lại',
+};
+
+function showLogin(errorCode) {
   container.hidden = true;
-  form.hidden = false;
-  errorEl.textContent = message;
-  input.value = '';
-  input.focus();
+  logoutEl.hidden = true;
+  loginEl.hidden = false;
+  errorEl.textContent = (errorCode && ERRORS[errorCode]) || '';
+  ssoLink.href = `/sso/login?next=${encodeURIComponent('/')}`;
 }
 
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  button.disabled = true;
-  errorEl.textContent = '';
-  try {
-    const r = await fetch('/login', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ password: input.value }),
-    });
-    if (r.status === 204) openTerminal();
-    else showLogin(r.status === 401 ? 'Sai password' : `Lỗi ${r.status}`);
-  } catch {
-    showLogin('Không kết nối được server');
-  } finally {
-    button.disabled = false;
-  }
-});
-
-function openTerminal() {
-  form.hidden = true;
+function openTerminal(user) {
+  loginEl.hidden = true;
   container.hidden = false;
+  logoutEl.hidden = false;
   container.innerHTML = '';
+  document.title = `team-ssh · ${user.username}`;
 
   const term = new Terminal({ cursorBlink: true, fontSize: 14, fontFamily: 'Menlo, Consolas, monospace' });
   const fit = new FitAddon.FitAddon();
@@ -54,9 +43,9 @@ function openTerminal() {
   ws.onclose = () => {
     window.removeEventListener('resize', sendSize);
     if (!opened) {
-      // Upgrade bị từ chối: cookie hết hạn (ví dụ server vừa restart).
+      // Upgrade bị từ chối: token hết hạn hoặc không hợp lệ.
       term.dispose();
-      showLogin('Phiên đã hết hạn, nhập lại password');
+      showLogin('expired');
     } else {
       term.write('\r\n\x1b[33m[Session ended]\x1b[0m\r\n');
     }
@@ -65,7 +54,11 @@ function openTerminal() {
   window.addEventListener('resize', sendSize);
 }
 
+const params = new URLSearchParams(location.search);
+const errorCode = params.get('error');
+if (errorCode) history.replaceState(null, '', '/');
+
 fetch('/api/session')
   .then((r) => r.json())
-  .then(({ authenticated }) => (authenticated ? openTerminal() : showLogin()))
-  .catch(() => showLogin('Không kết nối được server'));
+  .then(({ authenticated, user }) => (authenticated ? openTerminal(user) : showLogin(errorCode)))
+  .catch(() => showLogin('login_failed'));

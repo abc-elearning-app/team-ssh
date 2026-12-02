@@ -2,9 +2,10 @@ html, body { margin: 0; height: 100%; background: #1e1e1e; color: #ddd; font-fam
 [hidden] { display: none !important; }
 #login { display: flex; flex-direction: column; gap: 12px; width: 280px; margin: 20vh auto 0; }
 #login h1 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
-#login input, #login button { font: inherit; padding: 10px 12px; border-radius: 6px; border: 1px solid #444; }
-#login input { background: #111; color: #eee; }
-#login button { background: #2d6cdf; color: #fff; border-color: #2d6cdf; cursor: pointer; }
-#login button:disabled { opacity: .6; cursor: default; }
+.button { display: block; text-align: center; text-decoration: none; padding: 10px 12px; border-radius: 6px; background: #2d6cdf; color: #fff; }
+.button:hover { background: #3a78e8; }
 #error { margin: 0; min-height: 1.2em; color: #f66; font-size: 14px; }
 #terminal { position: fixed; inset: 0; padding: 6px; box-sizing: border-box; }
+#logout { position: fixed; top: 6px; right: 14px; z-index: 10; padding: 2px 8px; border-radius: 4px; font-size: 12px;
+  color: #aaa; background: rgba(40, 40, 40, .85); text-decoration: none; opacity: .5; }
+#logout:hover { opacity: 1; color: #fff; }
