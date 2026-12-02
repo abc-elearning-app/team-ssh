@@ -13,10 +13,17 @@
     <a id="sso" class="button" href="/sso/login">Đăng nhập với SSO</a>
     <p id="error" role="alert"></p>
   </main>
-  <div id="terminal" hidden></div>
-  <a id="logout" href="/sso/logout" hidden>Đăng xuất</a>
+  <div id="app" hidden>
+    <nav id="tabbar">
+      <div id="tabs" role="tablist"></div>
+      <button id="new-tab" type="button" title="Mở tab mới" aria-label="Mở tab mới">+</button>
+      <span id="user"></span>
+      <a id="logout" href="/sso/logout">Đăng xuất</a>
+    </nav>
+    <div id="terminals"></div>
+  </div>
   <script src="/vendor/xterm/lib/xterm.js"></script>
   <script src="/vendor/addon-fit/lib/addon-fit.js"></script>
-  <script src="/app.js"></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

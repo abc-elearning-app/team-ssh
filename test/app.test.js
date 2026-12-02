@@ -100,6 +100,11 @@ test('/sso/logout xoá session và về SSO logout', async () => {
 test('/login cũ không còn', async () => {
   assert.equal((await fetch(`${base}/login`, { method: 'POST' })).status, 404);
 });
+test('phục vụ module tabs.js đúng kiểu JavaScript', async () => {
+  const r = await get('/tabs.js');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /javascript/);
+});
 test('phục vụ xterm và trang chủ', async () => {
   assert.equal((await get('/vendor/xterm/lib/xterm.js')).status, 200);
   assert.equal((await get('/vendor/addon-fit/lib/addon-fit.js')).status, 200);

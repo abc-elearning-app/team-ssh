@@ -1,11 +1,28 @@
 html, body { margin: 0; height: 100%; background: #1e1e1e; color: #ddd; font-family: system-ui, sans-serif; }
 [hidden] { display: none !important; }
+
 #login { display: flex; flex-direction: column; gap: 12px; width: 280px; margin: 20vh auto 0; }
 #login h1 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
 .button { display: block; text-align: center; text-decoration: none; padding: 10px 12px; border-radius: 6px; background: #2d6cdf; color: #fff; }
 .button:hover { background: #3a78e8; }
 #error { margin: 0; min-height: 1.2em; color: #f66; font-size: 14px; }
-#terminal { position: fixed; inset: 0; padding: 6px; box-sizing: border-box; }
-#logout { position: fixed; top: 6px; right: 14px; z-index: 10; padding: 2px 8px; border-radius: 4px; font-size: 12px;
-  color: #aaa; background: rgba(40, 40, 40, .85); text-decoration: none; opacity: .5; }
-#logout:hover { opacity: 1; color: #fff; }
+
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+#tabbar { display: flex; align-items: stretch; gap: 2px; height: 32px; padding: 0 8px; background: #252526; border-bottom: 1px solid #333; font-size: 13px; }
+#tabs { display: flex; gap: 2px; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+.tab { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 12px; max-width: 220px; border: 0; background: transparent;
+  color: #999; font: inherit; cursor: pointer; white-space: nowrap; border-top: 2px solid transparent; }
+.tab:hover { color: #ddd; background: #2d2d2d; }
+.tab.active { color: #fff; background: #1e1e1e; border-top-color: #2d6cdf; }
+.tab.ended .tab-title { opacity: .5; text-decoration: line-through; }
+.tab-title { overflow: hidden; text-overflow: ellipsis; }
+.tab-close { width: 18px; height: 18px; line-height: 18px; border-radius: 4px; text-align: center; color: #888; }
+.tab-close:hover { background: #444; color: #fff; }
+#new-tab { width: 32px; border: 0; background: transparent; color: #aaa; font-size: 18px; cursor: pointer; }
+#new-tab:hover { color: #fff; background: #2d2d2d; }
+#user { margin-left: auto; align-self: center; color: #777; padding-right: 10px; }
+#logout { align-self: center; padding: 2px 8px; border-radius: 4px; color: #aaa; text-decoration: none; }
+#logout:hover { color: #fff; background: #3a3a3a; }
+
+#terminals { position: relative; flex: 1; min-height: 0; }
+.pane { position: absolute; inset: 0; padding: 6px; box-sizing: border-box; }
