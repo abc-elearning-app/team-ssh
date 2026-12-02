@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node src/index.js",
+    "postinstall": "node scripts/fix-node-pty.js",
     "test": "node --test"
   },
   "dependencies": {
