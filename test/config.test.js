@@ -1,16 +1,38 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
 import { loadConfig } from '../src/config.js';
 
-test('thiếu password thì ném lỗi', () => {
-  assert.throws(() => loadConfig({}), /TERM_PASSWORD is required/);
-  assert.throws(() => loadConfig({ TERM_PASSWORD: '' }), /TERM_PASSWORD is required/);
+const base = {
+  CV_BASE_URL: 'https://sso.example/',
+  CV_CLIENT_ID: 'team-ssh',
+  CV_CLIENT_SECRET: 'sec',
+  PUBLIC_URL: 'https://term.example/',
+  SESSION_SECRET: 'sess',
+};
+
+test('thiếu biến bắt buộc thì liệt kê tên', () => {
+  assert.throws(() => loadConfig({}), /Missing env: CV_BASE_URL, CV_CLIENT_ID, CV_CLIENT_SECRET, PUBLIC_URL, SESSION_SECRET/);
+  assert.throws(() => loadConfig({ ...base, SESSION_SECRET: '' }), /Missing env: SESSION_SECRET$/);
 });
-test('dùng giá trị mặc định', () => {
-  assert.deepEqual(loadConfig({ TERM_PASSWORD: 'x' }), { password: 'x', host: '0.0.0.0', port: 7681 });
+test('giá trị mặc định và bỏ / cuối', () => {
+  assert.deepEqual(loadConfig(base), {
+    cvBaseUrl: 'https://sso.example',
+    clientId: 'team-ssh',
+    clientSecret: 'sec',
+    publicUrl: 'https://term.example',
+    sessionSecret: 'sess',
+    workspaceRoot: path.join(os.homedir(), 'workspace', 'team-ssh'),
+    host: '0.0.0.0',
+    port: 7681,
+  });
 });
-test('đọc HOST/PORT từ env', () => {
-  const c = loadConfig({ TERM_PASSWORD: 'x', HOST: '127.0.0.1', PORT: '9000' });
-  assert.equal(c.host, '127.0.0.1');
-  assert.equal(c.port, 9000);
+test('WORKSPACE_ROOT mở rộng ~', () => {
+  assert.equal(loadConfig({ ...base, WORKSPACE_ROOT: '~/ws' }).workspaceRoot, path.join(os.homedir(), 'ws'));
+  assert.equal(loadConfig({ ...base, WORKSPACE_ROOT: '/srv/ws' }).workspaceRoot, '/srv/ws');
+});
+test('PORT không hợp lệ thì báo lỗi gọn', () => {
+  for (const PORT of ['abc', '70000', '-1', '1.5']) assert.throws(() => loadConfig({ ...base, PORT }), /PORT must be an integer 0-65535/);
+  assert.equal(loadConfig({ ...base, PORT: '0' }).port, 0);
 });
