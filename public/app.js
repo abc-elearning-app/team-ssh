@@ -1,4 +1,5 @@
 import { TabList } from '/tabs.js';
+import { createFilePanel } from '/files.js';
 
 const $ = (id) => document.getElementById(id);
 const loginEl = $('login');
@@ -12,6 +13,10 @@ const ERRORS = {
   login_failed: 'Đăng nhập thất bại, thử lại',
   expired: 'Phiên đã hết hạn, đăng nhập lại',
 };
+
+const filesEl = $('files');
+const filesToggle = $('files-toggle');
+let filePanel = null;
 
 const tabs = new TabList();
 const sessions = new Map(); // tab id -> { term, fit, ws, pane, opened }
@@ -31,6 +36,7 @@ function showApp(user) {
   appEl.hidden = false;
   document.title = `team-ssh · ${user.username}`;
   $('user').textContent = user.username;
+  if (!filePanel) filePanel = createFilePanel(filesEl);
   newTab();
 }
 
@@ -136,6 +142,12 @@ tabsEl.addEventListener('click', (e) => {
   if (id && id !== tabs.activeId) activate(id);
 });
 $('new-tab').addEventListener('click', () => newTab());
+filesToggle.addEventListener('click', () => {
+  filesEl.hidden = !filesEl.hidden;
+  filesToggle.setAttribute('aria-pressed', String(!filesEl.hidden));
+  if (!filesEl.hidden) filePanel?.refresh();
+  requestAnimationFrame(fitActive);
+});
 window.addEventListener('resize', fitActive);
 window.addEventListener('beforeunload', (e) => {
   if (!appEl.hidden && tabs.hasLiveTabs()) {

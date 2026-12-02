@@ -30,6 +30,7 @@ Xem log bằng `pm2 logs team-ssh`. Sau khi sửa `.env`, chạy `pm2 restart te
 | `WORKSPACE_ROOT` | không | Mặc định `~/workspace/ssh` |
 | `HOST` | không | Mặc định `0.0.0.0`. Đặt `127.0.0.1` khi chạy sau reverse proxy |
 | `PORT` | không | Mặc định `7681` |
+| `UPLOAD_MAX_MB` | không | Giới hạn mỗi file upload, mặc định `1024` (1 GB) |
 
 ## Việc admin SSO cần làm (một lần)
 
@@ -49,6 +50,7 @@ Các lỗi hay gặp như `redirect_uri không khớp` hay `host không được
 - **Đăng nhập:** bấm "Đăng nhập với SSO", đi qua luồng PKCE. Sau đó cookie `ts_session` chứa access token (hạn 24h), được verify offline qua JWKS của SSO.
 - **Username:** lấy từ phần trước `@` của email, chuyển chữ thường, chỉ giữ `a-z 0-9 . _ -`. Ví dụ `Hiep.NX@…` thành `hiep.nx`.
 - **Folder riêng:** folder được tạo tự động ở lần đầu đăng nhập.
+- **Quản lý file:** nút 📁 trên thanh tab mở panel file, gốc là folder riêng của bạn (nơi terminal mở ra). Bấm folder để đi vào, bấm file để tải về. Upload bằng nút hoặc kéo-thả, kèm tạo folder, đổi tên và xoá (menu `⋯`). API file không đọc hay ghi được gì ngoài folder của bạn, kể cả qua `..` hay symlink. Terminal thì vẫn `cd` đi đâu cũng được, như đã nói ở trên.
 - **Tab:** nút `+` trên thanh tab mở thêm shell, `×` đóng tab và tắt shell đó. Tab chỉ sống trong trình duyệt: reload hoặc đóng trang thì mọi shell bị tắt (trình duyệt sẽ hỏi xác nhận trước).
 - **Thu hồi quyền:** grant bị thu hồi trên SSO chỉ có hiệu lực khi token hết hạn, chậm nhất là 24h. Shell đang mở không bị cắt.
 
@@ -56,6 +58,7 @@ Các lỗi hay gặp như `redirect_uri không khớp` hay `host không được
 
 - **Dùng HTTPS.** Đặt app sau reverse proxy có TLS (Caddy, nginx) hoặc Cloudflare Tunnel, và đặt `HOST=127.0.0.1`. Khi `PUBLIC_URL` là `https://`, cookie tự có cờ `Secure`.
 - **Giữ nguyên Host khi qua proxy.** Server chỉ nhận WebSocket có `Origin` trùng với `Host`. Với nginx, cần thêm `proxy_set_header Host $host;`, kèm `Upgrade` và `Connection` cho WebSocket. Caddy giữ Host sẵn.
+- **Upload file lớn qua Cloudflare:** gói Free/Pro giới hạn 100 MB mỗi request. Muốn upload file lớn hơn thì truy cập không qua Cloudflare, hoặc dùng `scp`.
 - **Timeout của proxy:** Cloudflare cắt WebSocket không có dữ liệu sau khoảng 100 giây, nginx mặc định 60 giây. Server tự gửi ping mỗi 25 giây để giữ kết nối, và ngắt (tắt shell) những client không còn trả lời. Nếu dùng nginx, nên tăng `proxy_read_timeout` lên vài phút.
 - **Đừng chạy pm2 bằng `root`.** Mọi người dùng terminal đều có toàn quyền của user chạy pm2.
 
