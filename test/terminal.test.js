@@ -199,3 +199,18 @@ test('đóng socket trong lúc đang verify token không làm crash server', asy
     s.destroy();
   }), true);
 });
+test('secret của app không lọt vào env của shell', async () => {
+  const c = await startChild();
+  try {
+    const ws = new WebSocket(c.url.replace('http', 'ws') + '/ws', { headers: { cookie } });
+    ws.output = '';
+    ws.on('message', (d) => { ws.output += d.toString(); });
+    await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+    send(ws, 'echo "S=${CV_CLIENT_SECRET:-none}|${SESSION_SECRET:-none}|${CV_CLIENT_ID:-none}"\n');
+    const m = await waitFor(ws, /S=([^$|\r\n"]+)\|([^$|\r\n"]+)\|([^$|\r\n"]+)\r?\n/);
+    assert.deepEqual([m[1], m[2], m[3]], ['none', 'none', 'none']);
+    ws.close();
+  } finally {
+    c.child.kill();
+  }
+});

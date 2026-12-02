@@ -4,6 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const MAX_DIM = 1000;
+
+// Biến cấu hình của app (đọc từ .env) không được truyền xuống shell của người dùng,
+// để `env` hay log của tool trong shell không làm lộ secret.
+const PRIVATE_ENV = /^(CV_.*|SESSION_SECRET)$/;
+const shellEnv = (extra) => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !PRIVATE_ENV.test(k))),
+  ...extra,
+});
 const isDim = (n) => Number.isInteger(n) && n > 0 && n <= MAX_DIM;
 
 function parseMessage(raw) {
@@ -59,7 +67,7 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
         cols: 80,
         rows: 24,
         cwd,
-        env: { ...process.env, TERM: 'xterm-256color', PWD: cwd, TEAM_SSH_USER: user.email },
+        env: shellEnv({ TERM: 'xterm-256color', PWD: cwd, TEAM_SSH_USER: user.email }),
       });
     } catch (err) {
       console.error(`Không mở được shell ${shell}: ${err.message}`);
