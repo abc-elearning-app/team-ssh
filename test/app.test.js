@@ -43,3 +43,17 @@ test('phục vụ xterm từ /vendor', async () => {
   assert.equal((await fetch(`${base}/vendor/addon-fit/lib/addon-fit.js`)).status, 200);
 });
 test('phục vụ trang chủ', async () => assert.equal((await fetch(`${base}/`)).status, 200));
+
+test('login sai gửi song song bị xếp hàng, không đoán song song được', async () => {
+  const app = createApp({ auth: createAuth('pw'), loginDelayMs: 150 });
+  const s = await new Promise((r) => { const x = app.listen(0, '127.0.0.1', () => r(x)); });
+  const url = `http://127.0.0.1:${s.address().port}/login`;
+  const t0 = Date.now();
+  const tries = ['a', 'b', 'c', 'pw'].map((password) =>
+    fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) })
+      .then((r) => ({ status: r.status, ms: Date.now() - t0 })));
+  const results = await Promise.all(tries);
+  s.close();
+  assert.equal(results[3].status, 204);
+  assert.ok(results[3].ms >= 400, `password đúng trả về sau ${results[3].ms}ms, phải chờ 3 lần sai trước đó`);
+});

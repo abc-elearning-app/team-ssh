@@ -9,11 +9,22 @@ export function createApp({ auth, loginDelayMs = 1000 }) {
   const app = express();
   app.disable('x-powered-by');
 
+  // Mọi lần login xếp hàng qua một khoá chung; lần sai giữ khoá thêm loginDelayMs.
+  // Gửi song song không giúp đoán nhanh hơn 1 lần / loginDelayMs.
+  let queue = Promise.resolve();
+  const serialized = (fn) => {
+    const run = queue.then(fn);
+    queue = run.catch(() => {});
+    return run;
+  };
+
   app.post('/login', express.json({ limit: '4kb' }), async (req, res) => {
-    if (!auth.checkPassword(req.body?.password)) {
+    const ok = await serialized(async () => {
+      if (auth.checkPassword(req.body?.password)) return true;
       await sleep(loginDelayMs);
-      return res.status(401).end();
-    }
+      return false;
+    });
+    if (!ok) return res.status(401).end();
     const token = auth.createSession();
     res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`);
     res.status(204).end();

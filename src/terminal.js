@@ -18,18 +18,34 @@ export function attachTerminal(httpServer, { auth, shell, cwd, spawn = pty.spawn
   const wss = new WebSocketServer({ noServer: true });
   const terms = new Set();
 
+  const reject = (socket, status) => {
+    socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+    socket.destroy();
+  };
+
+  // Trình duyệt luôn gửi Origin khi mở WebSocket. Chỉ nhận Origin trùng Host,
+  // để trang web khác (kể cả cùng máy, khác port) không dùng được cookie của người dùng.
+  function originAllowed(req) {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    try { return new URL(origin).host === req.headers.host; } catch { return false; }
+  }
+
   httpServer.on('upgrade', (req, socket, head) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
-    if (pathname !== '/ws') return socket.destroy();
-    const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
-    if (!auth.isValidSession(token)) {
-      socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
-      return socket.destroy();
+    socket.on('error', () => {});
+    try {
+      if (req.url.split('?')[0] !== '/ws') return socket.destroy();
+      const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+      if (!auth.isValidSession(token)) return reject(socket, '401 Unauthorized');
+      if (!originAllowed(req)) return reject(socket, '403 Forbidden');
+      wss.handleUpgrade(req, socket, head, (ws) => openTerminal(ws));
+    } catch {
+      socket.destroy();
     }
-    wss.handleUpgrade(req, socket, head, (ws) => openTerminal(ws));
   });
 
   function openTerminal(ws) {
+    ws.on('error', () => {}); // frame lỗi: ws tự đóng, handler 'close' sẽ kill pty
     let term;
     try {
       term = spawn(shell, [], {

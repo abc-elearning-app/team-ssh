@@ -115,3 +115,53 @@ async function expectClosed(opts) {
     await bad.close();
   }
 }
+
+import net from 'node:net';
+import { spawn as spawnProcess } from 'node:child_process';
+
+// Server chạy trong process con: crash thật sẽ làm process con thoát.
+async function startChild() {
+  const child = spawnProcess(process.execPath, ['src/index.js'], {
+    env: { ...process.env, TERM_PASSWORD: 'pw', HOST: '127.0.0.1', PORT: '0' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const url = await new Promise((resolve, reject) => {
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; const m = out.match(/on (http:\S+)/); if (m) resolve(m[1]); });
+    child.on('exit', () => reject(new Error('child exited early')));
+  });
+  const r = await fetch(`${url}/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"password":"pw"}' });
+  return { child, url, port: Number(new URL(url).port), cookie: r.headers.get('set-cookie').split(';')[0] };
+}
+const handshake = (path, extra = '') =>
+  `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+  `Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n${extra}\r\n`;
+async function survives(c, act) {
+  const s = net.connect(c.port, '127.0.0.1');
+  s.on('error', () => {});
+  await act(s);
+  await new Promise((r) => setTimeout(r, 300));
+  s.destroy();
+  const alive = c.child.exitCode === null && (await fetch(`${c.url}/api/session`)).status === 200;
+  c.child.kill();
+  return alive;
+}
+
+test('URL upgrade dị dạng không làm crash server', async () => {
+  const c = await startChild();
+  assert.equal(await survives(c, async (s) => s.write(handshake('http://['))), true);
+});
+test('frame không mask từ client không làm crash server', async () => {
+  const c = await startChild();
+  assert.equal(await survives(c, async (s) => {
+    s.write(handshake('/ws', `Cookie: ${c.cookie}\r\n`));
+    await new Promise((r) => s.once('data', r));
+    s.write(Buffer.from([0x81, 0x01, 0x61]));
+  }), true);
+});
+test('Origin khác host thì upgrade bị từ chối 403', async () => {
+  assert.equal(await rejectedStatus({ cookie, origin: 'http://evil.example' }), 403);
+  const port = new URL(srv.url).port;
+  assert.equal(await rejectedStatus({ cookie, origin: `http://127.0.0.1:8080` }), 403);
+  assert.equal(await rejectedStatus({ cookie, origin: `http://127.0.0.1:${port}` }), 'opened');
+});
