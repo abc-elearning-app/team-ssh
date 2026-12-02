@@ -214,3 +214,30 @@ test('secret của app không lọt vào env của shell', async () => {
     c.child.kill();
   }
 });
+
+test('server gửi ping định kỳ để proxy không cắt kết nối rảnh', async () => {
+  await withServer({ pingIntervalMs: 100 }, async (s) => {
+    const ws = new WebSocket(wsUrl(s), { headers: { cookie } });
+    let pings = 0;
+    ws.on('ping', () => { pings++; });
+    await new Promise((r) => ws.on('open', r));
+    await sleep(450);
+    assert.ok(pings >= 3, `chỉ nhận ${pings} ping`);
+    assert.equal(ws.readyState, WebSocket.OPEN, 'client trả pong thì phải giữ kết nối');
+    ws.close();
+  });
+});
+test('client không trả pong thì bị ngắt và shell bị tắt', async () => {
+  await withServer({ pingIntervalMs: 100 }, async (s) => {
+    const ws = new WebSocket(wsUrl(s), { headers: { cookie }, autoPong: false });
+    ws.output = '';
+    ws.on('message', (d) => { ws.output += d.toString(); });
+    const closed = new Promise((r) => ws.on('close', r));
+    await new Promise((r) => ws.on('open', r));
+    send(ws, 'echo PID=$$\n');
+    const pid = Number((await waitFor(ws, /PID=(\d+)/))[1]);
+    await Promise.race([closed, sleep(2000).then(() => { throw new Error('không bị ngắt sau 2s'); })]);
+    await sleep(300);
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  });
+});

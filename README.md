@@ -56,6 +56,7 @@ Các lỗi hay gặp như `redirect_uri không khớp` hay `host không được
 
 - **Dùng HTTPS.** Đặt app sau reverse proxy có TLS (Caddy, nginx) hoặc Cloudflare Tunnel, và đặt `HOST=127.0.0.1`. Khi `PUBLIC_URL` là `https://`, cookie tự có cờ `Secure`.
 - **Giữ nguyên Host khi qua proxy.** Server chỉ nhận WebSocket có `Origin` trùng với `Host`. Với nginx, cần thêm `proxy_set_header Host $host;`, kèm `Upgrade` và `Connection` cho WebSocket. Caddy giữ Host sẵn.
+- **Timeout của proxy:** Cloudflare cắt WebSocket không có dữ liệu sau khoảng 100 giây, nginx mặc định 60 giây. Server tự gửi ping mỗi 25 giây để giữ kết nối, và ngắt (tắt shell) những client không còn trả lời. Nếu dùng nginx, nên tăng `proxy_read_timeout` lên vài phút.
 - **Đừng chạy pm2 bằng `root`.** Mọi người dùng terminal đều có toàn quyền của user chạy pm2.
 
 ## Test

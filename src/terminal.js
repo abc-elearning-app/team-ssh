@@ -23,9 +23,23 @@ function parseMessage(raw) {
   return null;
 }
 
-export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = pty.spawn }) {
+export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = pty.spawn, pingIntervalMs = 25_000 }) {
   const wss = new WebSocketServer({ noServer: true });
   const terms = new Set();
+
+  // Ping định kỳ: giữ kết nối qua proxy hay cắt WebSocket rảnh (Cloudflare ~100s, nginx 60s),
+  // và ngắt client đã chết (không trả pong) để shell của nó được tắt.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.isAlive === false) {
+        ws.terminate();
+        continue;
+      }
+      ws.isAlive = false;
+      ws.ping();
+    }
+  }, pingIntervalMs);
+  heartbeat.unref();
 
   const reject = (socket, status) => {
     socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
@@ -60,6 +74,8 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
 
   function openTerminal(ws, cwd, user) {
     ws.on('error', () => {}); // frame lỗi: ws tự đóng, handler 'close' sẽ kill pty
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
     let term;
     try {
       term = spawn(shell, [], {
@@ -97,6 +113,7 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
 
   return {
     close() {
+      clearInterval(heartbeat);
       for (const ws of wss.clients) ws.terminate();
       for (const term of terms) term.kill();
       terms.clear();
