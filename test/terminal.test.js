@@ -267,3 +267,50 @@ test('audit: bị từ chối mở terminal được ghi', async () => {
   await upgradeResult({ cookie: 'ts_session=garbage' });
   assert.equal(events.filter((e) => e.audit === 'terminal_denied').at(-1).status, 401);
 });
+
+// ---- id terminal + folder hiện tại của shell ----
+async function openWithId(c = cookie) {
+  const ws = new WebSocket(wsUrl(), { headers: { cookie: c } });
+  ws.output = '';
+  ws.frames = [];
+  ws.on('message', (d, isBinary) => { ws.frames.push({ text: d.toString(), isBinary }); ws.output += d.toString(); });
+  await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+  const m = await waitFor(ws, /"type":"hello","id":"([^"]+)"/);
+  return { ws, id: m[1] };
+}
+const cwdOf = (id, c = cookie) => fetch(`${srv.url}/api/files/cwd?term=${encodeURIComponent(id)}`, { headers: c ? { cookie: c } : {} });
+
+test('server gửi hello (text) có id, output của shell là frame binary', async () => {
+  const { ws } = await openWithId();
+  send(ws, 'echo H""I\n');
+  await waitFor(ws, /HI/);
+  assert.equal(ws.frames[0].isBinary, false);
+  assert.equal(JSON.parse(ws.frames[0].text).type, 'hello');
+  assert.ok(ws.frames.length > 1 && ws.frames.slice(1).every((f) => f.isBinary));
+  ws.close();
+});
+test('cwd: trả về folder shell đang đứng, ngoài folder riêng thì về gốc', async () => {
+  const userRoot = path.join(root, 'alice');
+  fs.mkdirSync(path.join(userRoot, 'du an/con'), { recursive: true });
+  const { ws, id } = await openWithId();
+  let r = await cwdOf(id);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { path: '', root: userRoot });
+  send(ws, 'cd "du an/con" && echo D""1\n');
+  await waitFor(ws, /D1/);
+  assert.deepEqual(await (await cwdOf(id)).json(), { path: 'du an/con', root: userRoot });
+  send(ws, 'cd / && echo D""2\n');
+  await waitFor(ws, /D2/);
+  assert.deepEqual(await (await cwdOf(id)).json(), { path: '', root: userRoot });
+  ws.close();
+});
+test('cwd: terminal của người khác, id lạ hoặc chưa đăng nhập thì bị từ chối', async () => {
+  const { ws, id } = await openWithId();
+  const bob = `ts_session=${await mock.mint({ email: 'bob@example.com' })}`;
+  assert.equal((await cwdOf(id, bob)).status, 404);
+  assert.equal((await cwdOf('khong-co')).status, 404);
+  assert.equal((await cwdOf(id, null)).status, 401);
+  ws.close();
+  await sleep(300);
+  assert.equal((await cwdOf(id)).status, 404, 'terminal đã đóng thì id hết hiệu lực');
+});

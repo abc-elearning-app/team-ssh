@@ -54,6 +54,8 @@ Hướng dẫn cho người dùng (kể cả người không biết code) nằm 
 - **Username:** lấy từ phần trước `@` của email, chuyển chữ thường, chỉ giữ `a-z 0-9 . _ -`. Ví dụ `Hiep.NX@…` thành `hiep.nx`.
 - **Folder riêng:** folder được tạo tự động ở lần đầu đăng nhập.
 - **Quản lý file:** nút 📁 trên thanh tab mở panel file, gốc là folder riêng của bạn (nơi terminal mở ra). Bấm folder để đi vào, bấm file để tải về. Upload bằng nút hoặc kéo-thả, kèm tạo folder, đổi tên và xoá (menu `⋯`). API file không đọc hay ghi được gì ngoài folder của bạn, kể cả qua `..` hay symlink. Terminal thì vẫn `cd` đi đâu cũng được, như đã nói ở trên.
+- **Kéo file vào terminal:** file được upload vào folder shell của tab đó đang đứng (server hỏi hệ điều hành: Linux đọc `/proc/<pid>/cwd`, macOS dùng `lsof`). Shell ở ngoài folder riêng thì file vào gốc folder riêng. Upload xong, đường dẫn tuyệt đối của file được dán vào terminal, không nhấn Enter.
+- **Tiến trình truyền file:** upload và download đều hiện tiến trình ở góc dưới phải và huỷ được. Download lớn hơn 1 GB thì nhường cho trình duyệt tự tải.
 - **Tab:** nút `+` trên thanh tab mở thêm shell, `×` đóng tab và tắt shell đó. Tab chỉ sống trong trình duyệt: reload hoặc đóng trang thì mọi shell bị tắt (trình duyệt sẽ hỏi xác nhận trước).
 - **Thu hồi quyền:** grant bị thu hồi trên SSO chỉ có hiệu lực khi token hết hạn, chậm nhất là 24h. Shell đang mở không bị cắt.
 

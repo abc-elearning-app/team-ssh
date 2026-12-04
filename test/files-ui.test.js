@@ -22,3 +22,18 @@ test('breadcrumbs', () => {
   assert.deepEqual(breadcrumbs(''), [{ name: '~', path: '' }]);
   assert.deepEqual(breadcrumbs('src/lib'), [{ name: '~', path: '' }, { name: 'src', path: 'src' }, { name: 'lib', path: 'src/lib' }]);
 });
+import { shellQuote, formatProgress } from '../public/files-util.js';
+
+test('shellQuote: tên thường giữ nguyên, có dấu cách hoặc ký tự đặc biệt thì bọc nháy đơn', () => {
+  assert.equal(shellQuote('/home/u/ws/a/anh-01.png'), '/home/u/ws/a/anh-01.png');
+  assert.equal(shellQuote('/w/bao cao.xlsx'), "'/w/bao cao.xlsx'");
+  assert.equal(shellQuote("/w/it's.txt"), "'/w/it'\\''s.txt'");
+  assert.equal(shellQuote('/w/$(rm -rf ~).txt'), "'/w/$(rm -rf ~).txt'");
+  assert.equal(shellQuote('/w/ảnh.png'), "'/w/ảnh.png'");
+});
+test('formatProgress', () => {
+  assert.equal(formatProgress(512, 1024), '512 B / 1.0 KB · 50%');
+  assert.equal(formatProgress(0, 0), '0 B');
+  assert.equal(formatProgress(2048, undefined), '2.0 KB');
+  assert.equal(formatProgress(10, 3), '10 B / 3 B · 100%');
+});

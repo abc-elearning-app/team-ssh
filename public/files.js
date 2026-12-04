@@ -1,5 +1,6 @@
 // Panel quản lý file: liệt kê, đi vào folder, tải về, upload (nút hoặc kéo-thả), tạo folder, đổi tên, xoá.
 import { breadcrumbs, formatSize, joinPath, parentPath } from '/files-util.js';
+import { EXPIRED, downloadFile, uploadFiles as upload } from '/upload.js';
 
 const api = (p) => `/api/files${p}`;
 const q = encodeURIComponent;
@@ -26,7 +27,7 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
-export function createFilePanel(root) {
+export function createFilePanel(root, transfers) {
   let cwd = '';
   let showHidden = false;
   let entries = [];
@@ -34,7 +35,6 @@ export function createFilePanel(root) {
   const crumbsEl = el('div', { class: 'fp-crumbs' });
   const listEl = el('ul', { class: 'fp-list' });
   const statusEl = el('div', { class: 'fp-status', role: 'status' });
-  const uploadsEl = el('ul', { class: 'fp-uploads' });
   const fileInput = el('input', { type: 'file', multiple: '', hidden: '' });
   fileInput.addEventListener('change', () => { uploadFiles([...fileInput.files]); fileInput.value = ''; });
 
@@ -51,7 +51,6 @@ export function createFilePanel(root) {
     ),
     statusEl,
     listEl,
-    uploadsEl,
     el('div', { class: 'fp-drop-hint' }, 'Kéo-thả file vào đây để upload'),
   );
 
@@ -73,7 +72,6 @@ export function createFilePanel(root) {
     statusEl.classList.toggle('error', isError);
   }
 
-  const EXPIRED = 'Phiên đăng nhập đã hết hạn. Tải lại trang để đăng nhập lại (các terminal đang mở sẽ bị tắt).';
   function handleError(err, action) {
     if (err.status === 401) return setStatus(EXPIRED, true);
     setStatus(`${action} thất bại: ${err.message}`, true);
@@ -117,21 +115,13 @@ export function createFilePanel(root) {
     listEl.replaceChildren(...rows);
   }
 
-  // Kiểm tra trước bằng HEAD: nếu phiên hết hạn hoặc file đã mất, báo lỗi thay vì để trình duyệt
-  // lưu nội dung JSON báo lỗi dưới tên file.
   async function download(e) {
-    const url = api(`/download?path=${q(joinPath(cwd, e.name))}`);
     try {
-      const res = await fetch(url, { method: 'HEAD' });
-      if (!res.ok) throw Object.assign(new Error(res.status === 404 ? 'file không còn tồn tại' : `HTTP ${res.status}`), { status: res.status });
+      await downloadFile(joinPath(cwd, e.name), e.name, transfers);
     } catch (err) {
       if (err.status === 404) refresh();
-      return handleError(err, 'Tải về');
+      handleError(err, 'Tải về');
     }
-    const a = el('a', { href: url, download: e.name });
-    document.body.append(a);
-    a.click();
-    a.remove();
   }
 
   let openMenuEl = null;
@@ -165,48 +155,15 @@ export function createFilePanel(root) {
     try { await call('POST', '/delete', { path: joinPath(cwd, e.name) }); await refresh(); } catch (err) { handleError(err, 'Xoá'); }
   }
 
-  function putFile(file, dir, overwrite, onProgress) {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('PUT', api(`/upload?path=${q(joinPath(dir, file.name))}${overwrite ? '&overwrite=1' : ''}`));
-      xhr.upload.onprogress = (ev) => ev.lengthComputable && onProgress(ev.loaded / ev.total);
-      xhr.onload = () => {
-        if (xhr.status === 201) return resolve();
-        let msg = `HTTP ${xhr.status}`;
-        try { msg = JSON.parse(xhr.responseText).error || msg; } catch {}
-        reject(Object.assign(new Error(xhr.status === 413 ? 'file quá lớn' : msg), { status: xhr.status }));
-      };
-      xhr.onerror = () => reject(new Error('mất kết nối'));
-      xhr.send(file);
-    });
-  }
-
   async function uploadFiles(files) {
     const dir = cwd;
-    for (const file of files) {
-      const bar = el('progress', { max: '1', value: '0' });
-      const label = el('span', { class: 'fp-up-name', title: file.name }, file.name);
-      const item = el('li', {}, label, bar);
-      uploadsEl.append(item);
-      const progress = (v) => { bar.value = v; };
-      try {
-        try {
-          await putFile(file, dir, false, progress);
-        } catch (err) {
-          if (err.status !== 409) throw err;
-          if (!confirm(`"${file.name}" đã tồn tại. Ghi đè?`)) { item.remove(); continue; }
-          await putFile(file, dir, true, progress);
-        }
-        item.remove();
-      } catch (err) {
-        if (err.status === 401) { item.remove(); return setStatus(EXPIRED, true); }
-        item.classList.add('failed');
-        label.textContent = `${file.name}: ${err.message}`;
-        setTimeout(() => item.remove(), 8000);
-      }
-      if (dir === cwd) await refresh();
-    }
+    await upload(files, dir, transfers);
+    if (dir === cwd) await refresh();
   }
 
-  return { refresh };
+  return {
+    refresh,
+    // Gọi sau khi upload từ chỗ khác (kéo vào terminal): làm mới nếu panel đang mở đúng folder đó.
+    changed(dir) { if (!root.hidden && dir === cwd) refresh(); },
+  };
 }

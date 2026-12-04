@@ -3,9 +3,10 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { originAllowed } from './origin.js';
 import { createAuditLog } from './audit.js';
+import { shellCwd } from './shell-cwd.js';
 import { FileError, listDir, makeDir, removeEntry, renameEntry, resolveFile, writeUpload } from './files.js';
 
-export function filesRouter({ sso, workspaceRoot, uploadMaxBytes, audit = createAuditLog() }) {
+export function filesRouter({ sso, workspaceRoot, uploadMaxBytes, audit = createAuditLog(), registry = new Map() }) {
   const router = express.Router();
   const log = (event, req, detail) => audit(event, req, { email: req.user.email, ...detail });
 
@@ -26,6 +27,18 @@ export function filesRouter({ sso, workspaceRoot, uploadMaxBytes, audit = create
 
   router.get('/list', async (req, res) => {
     res.json(await listDir(req.userRoot, req.query.path ?? ''));
+  });
+
+  // Folder shell của một tab đang đứng, tính từ folder riêng. Shell ở ngoài folder riêng thì trả về gốc.
+  router.get('/cwd', async (req, res) => {
+    const term = registry.get(String(req.query.term ?? ''));
+    if (!term || term.username !== req.user.username) throw new FileError(404, 'terminal not found');
+    let rel = '';
+    try {
+      const [cwd, root] = await Promise.all([shellCwd(term.pid).then((p) => fsp.realpath(p)), fsp.realpath(req.userRoot)]);
+      if (cwd.startsWith(root + path.sep)) rel = path.relative(root, cwd).split(path.sep).join('/');
+    } catch { /* không đọc được cwd: dùng gốc */ }
+    res.json({ path: rel, root: req.userRoot });
   });
 
   router.get('/download', async (req, res, next) => {

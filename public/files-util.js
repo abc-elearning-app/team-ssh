@@ -21,3 +21,15 @@ export function breadcrumbs(p) {
   }
   return crumbs;
 }
+
+// Bọc đường dẫn để dán vào shell an toàn (chỉ ký tự "lành" thì giữ nguyên).
+export function shellQuote(s) {
+  if (/^[A-Za-z0-9_\-.,/@%+=:]+$/.test(s)) return s;
+  return `'${s.replace(/'/g, "'\\''")}'`;
+}
+
+export function formatProgress(loaded, total) {
+  if (!total) return formatSize(loaded);
+  const pct = Math.min(100, Math.floor((loaded / total) * 100));
+  return `${formatSize(loaded)} / ${formatSize(total)} · ${pct}%`;
+}

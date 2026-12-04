@@ -16,8 +16,9 @@ export async function startServer({
   ...ssoConfig
 }) {
   sso ??= createSso(ssoConfig);
-  const server = http.createServer(createApp({ sso, workspaceRoot, uploadMaxBytes, audit }));
-  const terminal = attachTerminal(server, { sso, shell, workspaceRoot, spawn, pingIntervalMs, audit });
+  const registry = new Map(); // id terminal -> { pid, username, root }
+  const server = http.createServer(createApp({ sso, workspaceRoot, uploadMaxBytes, audit, registry }));
+  const terminal = attachTerminal(server, { sso, shell, workspaceRoot, spawn, pingIntervalMs, audit, registry });
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);

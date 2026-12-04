@@ -1,6 +1,7 @@
 import { WebSocketServer } from 'ws';
 import pty from 'node-pty';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { createAuditLog } from './audit.js';
 import { originAllowed } from './origin.js';
@@ -25,7 +26,7 @@ function parseMessage(raw) {
   return null;
 }
 
-export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = pty.spawn, pingIntervalMs = 25_000, audit = createAuditLog() }) {
+export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = pty.spawn, pingIntervalMs = 25_000, audit = createAuditLog(), registry = new Map() }) {
   const wss = new WebSocketServer({ noServer: true });
   const terms = new Set();
 
@@ -86,16 +87,21 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
       return;
     }
     terms.add(term);
+    // id cho trình duyệt hỏi folder hiện tại của shell (kéo-thả file vào terminal).
+    const id = crypto.randomUUID();
+    registry.set(id, { pid: term.pid, username: user.username, root: cwd });
+    ws.send(JSON.stringify({ type: 'hello', id }));
     const startedAt = Date.now();
     audit('terminal_open', req, { email: user.email, cwd, pid: term.pid });
     let ended = false;
     const logClose = () => {
       if (ended) return;
       ended = true;
+      registry.delete(id);
       audit('terminal_close', req, { email: user.email, pid: term.pid, seconds: Math.round((Date.now() - startedAt) / 1000) });
     };
 
-    term.onData((data) => { if (ws.readyState === ws.OPEN) ws.send(data); });
+    term.onData((data) => { if (ws.readyState === ws.OPEN) ws.send(Buffer.from(data, 'utf8')); });
     term.onExit(() => {
       logClose();
       terms.delete(term);

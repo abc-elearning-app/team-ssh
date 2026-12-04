@@ -57,12 +57,6 @@ html, body { margin: 0; height: 100%; background: #1e1e1e; color: #ddd; font-fam
 .fp-menu { visibility: hidden; }
 .fp-row:hover .fp-menu { visibility: visible; }
 .fp-empty { padding: 8px 10px; color: #777; }
-.fp-uploads { list-style: none; margin: 0; padding: 0 8px; }
-.fp-uploads li { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
-.fp-uploads progress { width: 90px; flex-shrink: 0; }
-.fp-uploads li.failed { color: #f77; }
-.fp-uploads li.failed progress { display: none; }
-.fp-up-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fp-drop-hint { padding: 8px; color: #666; font-size: 12px; text-align: center; border-top: 1px solid #333; }
 .fp-popup { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 120px; padding: 4px;
   background: #2d2d2d; border: 1px solid #444; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
@@ -90,3 +84,23 @@ body.help { height: auto; overflow: auto; }
 .help-page th { background: #252526; }
 .help-page .note { color: #aaa; font-size: 14px; border-left: 3px solid #2d6cdf; padding-left: 10px; }
 .help-page .warn { background: #3a2a1a; border-left: 3px solid #e0a040; padding: 8px 12px; border-radius: 4px; }
+
+/* Kéo-thả file vào terminal */
+.drop-overlay { position: absolute; inset: 8px; z-index: 10; display: flex; align-items: center; justify-content: center;
+  border: 2px dashed #2d6cdf; border-radius: 8px; background: rgba(30, 40, 60, .85); color: #fff; font-size: 16px; pointer-events: none; }
+
+/* Khung tiến trình upload/download */
+.tr-box { position: fixed; right: 12px; bottom: 12px; z-index: 30; width: 320px; max-height: 50vh; overflow-y: auto;
+  background: #252526; border: 1px solid #444; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.5); font-size: 12px; color: #ccc; }
+.tr-head { padding: 6px 10px; border-bottom: 1px solid #333; font-weight: 600; color: #ddd; }
+.tr-list { list-style: none; margin: 0; padding: 4px 10px; }
+.tr-item { padding: 6px 0; border-bottom: 1px solid #2f2f2f; }
+.tr-item:last-child { border-bottom: 0; }
+.tr-row { display: flex; align-items: center; gap: 6px; }
+.tr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ddd; }
+.tr-cancel { border: 0; background: transparent; color: #999; cursor: pointer; padding: 0 4px; font: inherit; }
+.tr-cancel:hover { color: #f77; }
+.tr-bar { width: 100%; height: 6px; margin: 4px 0 2px; }
+.tr-info { color: #999; }
+.tr-item.done .tr-info { color: #8c8; }
+.tr-item.failed .tr-info { color: #f77; }

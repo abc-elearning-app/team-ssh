@@ -58,13 +58,24 @@
     <ul>
       <li><strong>Đi vào folder:</strong> bấm vào tên folder. Bấm vào các chữ ở dòng đường dẫn phía trên để quay ra.</li>
       <li><strong>Tải file về máy:</strong> bấm vào tên file.</li>
-      <li><strong>Đưa file lên:</strong> bấm <strong>⬆ Upload</strong> rồi chọn file, hoặc <strong>kéo file từ máy bạn thả vào panel</strong>. Nếu trùng tên, web sẽ hỏi có ghi đè không.</li>
+      <li><strong>Đưa file lên:</strong> bấm <strong>⬆ Upload</strong> rồi chọn file, hoặc <strong>kéo file từ máy bạn thả vào panel</strong> (file vào folder panel đang mở). Nếu trùng tên, web sẽ hỏi có ghi đè không.</li>
       <li><strong>Tạo folder:</strong> bấm <strong>+ Folder</strong>.</li>
       <li><strong>Đổi tên, xoá:</strong> rê chuột vào một dòng, bấm <strong>⋯</strong> ở cuối dòng. Xoá là <strong>mất luôn</strong>, không có thùng rác.</li>
       <li><strong>File ẩn:</strong> các file có tên bắt đầu bằng dấu chấm (ví dụ <code>.env</code>) bị ẩn. Tick <strong>File ẩn</strong> để xem.</li>
       <li><strong>↻</strong>: tải lại danh sách. Bấm khi bạn vừa tạo file bằng lệnh hoặc bằng Claude mà chưa thấy.</li>
     </ul>
     <p class="note">Upload qua web tối đa khoảng 100 MB mỗi file.</p>
+
+    <h3>Kéo file thả thẳng vào terminal</h3>
+    <p>Kéo file từ máy bạn thả vào <strong>vùng màu đen của terminal</strong>:</p>
+    <ul>
+      <li>File được upload vào <strong>folder mà terminal đang đứng</strong> (folder bạn đã <code>cd</code> vào). Khung kéo-thả có ghi rõ folder đó. Nếu terminal đang ở ngoài folder riêng của bạn, file vào folder riêng.</li>
+      <li>Upload xong, <strong>đường dẫn của file được điền sẵn vào terminal</strong> (chưa nhấn Enter). Rất tiện khi đang chat với Claude: kéo ảnh hoặc file Excel vào, rồi gõ tiếp "đọc file này và…".</li>
+    </ul>
+
+    <h3>Xem tiến trình upload, download</h3>
+    <p>Mỗi khi upload hoặc tải file, một khung nhỏ hiện ở <strong>góc dưới bên phải</strong>, kể cả khi panel 📁 đang đóng. Khung cho biết đã truyền bao nhiêu (ví dụ <code>12.3 MB / 50 MB · 24%</code>). Bấm <strong>✕</strong> để huỷ. Xong thì khung tự ẩn.</p>
+    <p class="note">File lớn hơn 1 GB thì trình duyệt tự tải: xem tiến trình ở thanh download của trình duyệt.</p>
 
     <h3>Copy và paste trong terminal</h3>
     <table>

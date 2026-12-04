@@ -21,7 +21,7 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-export function createApp({ sso, workspaceRoot, uploadMaxBytes, audit = createAuditLog() }) {
+export function createApp({ sso, workspaceRoot, uploadMaxBytes, audit = createAuditLog(), registry = new Map() }) {
   const app = express();
   app.disable('x-powered-by');
   const secure = sso.secureCookies;
@@ -85,7 +85,7 @@ export function createApp({ sso, workspaceRoot, uploadMaxBytes, audit = createAu
     res.json({ authenticated: true, user: { email: user.email, name: user.name, username: user.username } });
   });
 
-  app.use('/api/files', filesRouter({ sso, workspaceRoot, uploadMaxBytes, audit }));
+  app.use('/api/files', filesRouter({ sso, workspaceRoot, uploadMaxBytes, audit, registry }));
 
   app.use('/vendor/xterm', express.static(root('node_modules/@xterm/xterm')));
   app.use('/vendor/addon-fit', express.static(root('node_modules/@xterm/addon-fit')));

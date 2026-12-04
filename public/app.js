@@ -1,5 +1,8 @@
 import { TabList } from '/tabs.js';
 import { createFilePanel } from '/files.js';
+import { createTransfers } from '/transfers.js';
+import { uploadFiles } from '/upload.js';
+import { shellQuote } from '/files-util.js';
 
 const $ = (id) => document.getElementById(id);
 const loginEl = $('login');
@@ -17,6 +20,7 @@ const ERRORS = {
 const filesEl = $('files');
 const filesToggle = $('files-toggle');
 let filePanel = null;
+const transfers = createTransfers();
 
 const tabs = new TabList();
 const sessions = new Map(); // tab id -> { term, fit, ws, pane, opened }
@@ -36,7 +40,7 @@ function showApp(user) {
   appEl.hidden = false;
   document.title = `team-ssh · ${user.username}`;
   $('user').textContent = user.username;
-  if (!filePanel) filePanel = createFilePanel(filesEl);
+  if (!filePanel) filePanel = createFilePanel(filesEl, transfers);
   newTab();
 }
 
@@ -64,14 +68,22 @@ function newTab() {
 
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/ws`);
-  const s = { term, fit, ws, pane, opened: false };
+  ws.binaryType = 'arraybuffer';
+  const s = { term, fit, ws, pane, opened: false, id: null };
   sessions.set(tab.id, s);
 
   ws.onopen = () => {
     s.opened = true;
     if (tabs.activeId === tab.id) fitActive();
   };
-  ws.onmessage = (e) => term.write(e.data);
+  // Output của shell là frame binary; frame text là message điều khiển (JSON).
+  ws.onmessage = (e) => {
+    if (typeof e.data !== 'string') return term.write(new Uint8Array(e.data));
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'hello') s.id = msg.id;
+    } catch { /* bỏ qua */ }
+  };
   ws.onclose = () => {
     if (!sessions.has(tab.id)) return; // tab đã bị đóng chủ động
     tabs.markEnded(tab.id);
@@ -149,6 +161,70 @@ filesToggle.addEventListener('click', () => {
   requestAnimationFrame(fitActive);
 });
 window.addEventListener('resize', fitActive);
+
+// ---- Kéo-thả file vào terminal: upload vào folder shell đang đứng, rồi điền đường dẫn vào terminal ----
+const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+// Thả file ra ngoài vùng nhận thì trình duyệt sẽ mở file và rời trang (tắt mọi terminal): chặn lại.
+for (const type of ['dragover', 'drop']) window.addEventListener(type, (e) => { if (hasFiles(e)) e.preventDefault(); });
+
+const dropEl = document.createElement('div');
+dropEl.className = 'drop-overlay';
+dropEl.hidden = true;
+panesEl.append(dropEl);
+let dragDepth = 0;
+let dropTarget = null; // Promise<{ path, root }> của tab đang mở
+
+async function terminalCwd(s) {
+  if (!s?.id) throw new Error('terminal chưa sẵn sàng');
+  const res = await fetch(`/api/files/cwd?term=${encodeURIComponent(s.id)}`);
+  if (res.status === 401) throw new Error('phiên đăng nhập đã hết hạn, tải lại trang');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+panesEl.addEventListener('dragenter', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  if (dragDepth++ > 0) return;
+  dropEl.hidden = false;
+  dropEl.textContent = 'Thả để upload…';
+  const s = sessions.get(tabs.activeId);
+  dropTarget = terminalCwd(s);
+  dropTarget.then(
+    (c) => { dropEl.textContent = `Thả để upload vào ~/${c.path}`.replace(/\/$/, ''); },
+    (err) => { dropEl.textContent = `Không upload được: ${err.message}`; },
+  );
+  dropTarget.catch(() => {});
+});
+panesEl.addEventListener('dragleave', (e) => {
+  if (!hasFiles(e)) return;
+  if (--dragDepth <= 0) { dragDepth = 0; dropEl.hidden = true; }
+});
+panesEl.addEventListener('drop', async (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  dropEl.hidden = true;
+  const files = [...e.dataTransfer.files];
+  const s = sessions.get(tabs.activeId);
+  if (!files.length || !s) return;
+  const pending = dropTarget ?? terminalCwd(s);
+  dropTarget = null;
+  let target;
+  try {
+    target = await pending;
+  } catch (err) {
+    const t = transfers.start(files[0].name, 'upload');
+    t.fail(`Lỗi: ${err.message}`);
+    return;
+  }
+  const saved = await uploadFiles(files, target.path, transfers);
+  filePanel?.changed(target.path);
+  if (!saved.length || !sessions.has(tabs.activeId) || s.ws.readyState !== WebSocket.OPEN) return;
+  // Điền đường dẫn (không nhấn Enter) qua paste để chương trình như Claude nhận đúng là dán.
+  s.term.paste(saved.map((p) => shellQuote(`${target.root}/${p}`)).join(' ') + ' ');
+  s.term.focus();
+});
 window.addEventListener('beforeunload', (e) => {
   if (!appEl.hidden && tabs.hasLiveTabs()) {
     e.preventDefault();
