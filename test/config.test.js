@@ -45,3 +45,6 @@ test('HOST mặc định chỉ nghe localhost, đặt được giá trị khác'
   assert.equal(loadConfig(base).host, '127.0.0.1');
   assert.equal(loadConfig({ ...base, HOST: '0.0.0.0' }).host, '0.0.0.0');
 });
+test('WORKSPACE_ROOT tương đối được đổi thành tuyệt đối', () => {
+  assert.equal(loadConfig({ ...base, WORKSPACE_ROOT: 'ws' }).workspaceRoot, path.resolve('ws'));
+});

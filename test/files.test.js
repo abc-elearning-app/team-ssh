@@ -141,3 +141,9 @@ test('entry biến mất giữa lúc liệt kê thì bị bỏ qua, không làm 
     m.mock.restore();
   }
 });
+
+test('validName từ chối tên có ký tự điều khiển (xuống dòng, ESC…)', async () => {
+  const { validName } = await import('../src/files.js');
+  for (const n of ['a\nb', 'a\rb', 'a\x1b[201~b', 'a\x7fb', 'a\x9bb', 'a\tb']) assert.equal(validName(n), false, JSON.stringify(n));
+  assert.equal(validName('ảnh đẹp (1).png'), true);
+});

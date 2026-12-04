@@ -37,3 +37,6 @@ test('formatProgress', () => {
   assert.equal(formatProgress(2048, undefined), '2.0 KB');
   assert.equal(formatProgress(10, 3), '10 B / 3 B · 100%');
 });
+test('shellQuote trả về null khi đường dẫn có ký tự điều khiển (không được dán vào terminal)', () => {
+  for (const p of ['/w/a\nid', '/w/a\x1b[201~\x15id\r', '/w/a\x9b.txt']) assert.equal(shellQuote(p), null, JSON.stringify(p));
+});

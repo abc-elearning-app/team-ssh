@@ -5,8 +5,9 @@ const api = (p) => `/api/files${p}`;
 const q = encodeURIComponent;
 
 export const EXPIRED = 'Phiên đăng nhập đã hết hạn. Tải lại trang để đăng nhập lại (các terminal đang mở sẽ bị tắt).';
-// Lớn hơn mức này thì để trình duyệt tự tải (tải qua fetch giữ cả file trong RAM).
-const STREAM_DOWNLOAD_MAX = 1024 ** 3;
+// Lớn hơn mức này thì để trình duyệt tự tải: tải qua fetch giữ cả file trong RAM (gấp đôi lúc ghép),
+// file quá lớn có thể làm sập tab và tắt mọi terminal.
+const STREAM_DOWNLOAD_MAX = 200 * 1024 ** 2;
 
 class TransferError extends Error {
   constructor(message, status, cancelled = false) { super(message); this.status = status; this.cancelled = cancelled; }
@@ -81,16 +82,16 @@ export async function downloadFile(relPath, name, transfers) {
       throw new TransferError(msg, res.status);
     }
     const total = Number(res.headers.get('content-length')) || 0;
-    if (total > STREAM_DOWNLOAD_MAX || !res.body) {
-      // File rất lớn: nhường cho trình duyệt tải (tiến trình nằm ở thanh download của trình duyệt).
+    // File lớn (hoặc không biết trước kích thước mà vượt ngưỡng): nhường cho trình duyệt tự tải.
+    const native = () => {
       ctrl.abort();
       const a = Object.assign(document.createElement('a'), { href: url, download: name });
       document.body.append(a);
       a.click();
       a.remove();
       t.done('Trình duyệt đang tải (xem thanh download)');
-      return;
-    }
+    };
+    if (total > STREAM_DOWNLOAD_MAX || !res.body) return native();
     const reader = res.body.getReader();
     const chunks = [];
     let loaded = 0;
@@ -100,6 +101,7 @@ export async function downloadFile(relPath, name, transfers) {
       if (done) break;
       chunks.push(value);
       loaded += value.length;
+      if (loaded > STREAM_DOWNLOAD_MAX) { chunks.length = 0; return native(); }
       t.update(loaded, total);
     }
     saveBlob(new Blob(chunks), name);

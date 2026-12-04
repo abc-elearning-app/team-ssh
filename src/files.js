@@ -51,7 +51,7 @@ async function checkReal(root, abs) {
 }
 
 export function validName(name) {
-  return typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\\0]/.test(name) && Buffer.byteLength(name) <= 255;
+  return typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\\x00-\x1f\x7f-\x9f]/.test(name) && Buffer.byteLength(name) <= 255;
 }
 
 export async function resolveExisting(root, rel) {

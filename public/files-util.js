@@ -23,7 +23,9 @@ export function breadcrumbs(p) {
 }
 
 // Bọc đường dẫn để dán vào shell an toàn (chỉ ký tự "lành" thì giữ nguyên).
+// Có ký tự điều khiển (xuống dòng, ESC…) thì trả về null: dán vào có thể tự chạy lệnh.
 export function shellQuote(s) {
+  if (/[\x00-\x1f\x7f-\x9f]/.test(s)) return null;
   if (/^[A-Za-z0-9_\-.,/@%+=:]+$/.test(s)) return s;
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
