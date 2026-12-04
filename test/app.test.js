@@ -286,3 +286,19 @@ test('audit: thao tác file thất bại không ghi thành công', async () => {
   await api('PUT', '/upload?path=big.bin', { cookie, body: 'x'.repeat(65) });
   assert.deepEqual(events.filter((e) => e.email === 'gina@example.com'), []);
 });
+
+// ---- trang hướng dẫn ----
+test('trang hướng dẫn mở được không cần đăng nhập, có header bảo mật', async () => {
+  const r = await get('/help.html');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /text\/html/);
+  assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  const html = await r.text();
+  for (const id of ['web', 'lenh', 'claude', 'an-toan', 'loi']) assert.match(html, new RegExp(`id="${id}"`), `thiếu mục #${id}`);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/, 'không có script inline (CSP chặn)');
+  assert.doesNotMatch(html, /\sstyle="/, 'không có style inline');
+});
+test('trang chủ có link tới hướng dẫn ở màn đăng nhập và trên thanh tab', async () => {
+  const html = await (await get('/')).text();
+  assert.equal((html.match(/href="\/help\.html"/g) || []).length, 2);
+});

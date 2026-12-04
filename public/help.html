@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hướng dẫn sử dụng · team-ssh</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="help">
+<main class="help-page">
+  <h1>Hướng dẫn sử dụng team-ssh</h1>
+  <p class="help-lead">Dành cho người chưa từng dùng terminal. Đọc lướt mục lục, cần gì thì nhảy tới mục đó.</p>
+
+  <nav class="help-toc">
+    <ol>
+      <li><a href="#la-gi">team-ssh là gì</a></li>
+      <li><a href="#dang-nhap">Đăng nhập, đăng xuất</a></li>
+      <li><a href="#web">Các chức năng trên web</a></li>
+      <li><a href="#lenh">Các lệnh cơ bản</a></li>
+      <li><a href="#claude">Dùng Claude</a></li>
+      <li><a href="#an-toan">Lưu ý an toàn</a></li>
+      <li><a href="#loi">Gặp lỗi thì làm gì</a></li>
+    </ol>
+  </nav>
+
+  <section id="la-gi">
+    <h2>1. team-ssh là gì</h2>
+    <p>team-ssh là <strong>một máy tính chung của team</strong> mà bạn điều khiển qua trình duyệt. Thay vì bấm chuột, bạn <strong>gõ lệnh</strong> vào ô màu đen (gọi là <em>terminal</em>), máy chạy lệnh và in kết quả ra.</p>
+    <p>Mỗi người có một <strong>folder riêng</strong> (tên folder là phần trước dấu @ trong email). Terminal luôn mở sẵn ở folder đó. Hãy để mọi thứ của bạn trong folder này.</p>
+    <p>Trên máy đã cài sẵn <strong>Claude</strong> (trợ lý AI biết làm việc với file và chạy lệnh), cùng <code>git</code>, <code>node</code>, <code>python</code>.</p>
+  </section>
+
+  <section id="dang-nhap">
+    <h2>2. Đăng nhập, đăng xuất</h2>
+    <ol>
+      <li>Mở trang web, bấm <strong>Đăng nhập với SSO</strong>, đăng nhập bằng tài khoản công ty.</li>
+      <li>Nếu báo <em>"Tài khoản chưa được cấp quyền"</em>: nhờ admin cấp quyền <code>team-ssh</code> cho bạn.</li>
+      <li>Muốn thoát: bấm <strong>Đăng xuất</strong> ở góc phải trên.</li>
+    </ol>
+    <p class="note">Trang chỉ mở được khi bạn đang ở mạng công ty.</p>
+  </section>
+
+  <section id="web">
+    <h2>3. Các chức năng trên web</h2>
+
+    <h3>Thanh trên cùng</h3>
+    <table>
+      <tr><th>Nút</th><th>Dùng để</th></tr>
+      <tr><td>📁</td><td>Mở hoặc đóng panel quản lý file bên trái.</td></tr>
+      <tr><td>Tab <code>1</code>, <code>2</code>…</td><td>Mỗi tab là một terminal riêng. Bấm vào tab để chuyển qua lại.</td></tr>
+      <tr><td><code>+</code></td><td>Mở thêm một terminal mới. Ví dụ: một tab chạy Claude, một tab để gõ lệnh khác.</td></tr>
+      <tr><td><code>×</code> trên tab</td><td>Đóng tab đó. Lệnh đang chạy trong tab sẽ bị tắt.</td></tr>
+      <tr><td>❓</td><td>Mở trang hướng dẫn này.</td></tr>
+    </table>
+
+    <h3>Panel quản lý file (📁)</h3>
+    <p>Panel hiển thị folder riêng của bạn, giống như Finder hoặc File Explorer.</p>
+    <ul>
+      <li><strong>Đi vào folder:</strong> bấm vào tên folder. Bấm vào các chữ ở dòng đường dẫn phía trên để quay ra.</li>
+      <li><strong>Tải file về máy:</strong> bấm vào tên file.</li>
+      <li><strong>Đưa file lên:</strong> bấm <strong>⬆ Upload</strong> rồi chọn file, hoặc <strong>kéo file từ máy bạn thả vào panel</strong>. Nếu trùng tên, web sẽ hỏi có ghi đè không.</li>
+      <li><strong>Tạo folder:</strong> bấm <strong>+ Folder</strong>.</li>
+      <li><strong>Đổi tên, xoá:</strong> rê chuột vào một dòng, bấm <strong>⋯</strong> ở cuối dòng. Xoá là <strong>mất luôn</strong>, không có thùng rác.</li>
+      <li><strong>File ẩn:</strong> các file có tên bắt đầu bằng dấu chấm (ví dụ <code>.env</code>) bị ẩn. Tick <strong>File ẩn</strong> để xem.</li>
+      <li><strong>↻</strong>: tải lại danh sách. Bấm khi bạn vừa tạo file bằng lệnh hoặc bằng Claude mà chưa thấy.</li>
+    </ul>
+    <p class="note">Upload qua web tối đa khoảng 100 MB mỗi file.</p>
+
+    <h3>Copy và paste trong terminal</h3>
+    <table>
+      <tr><th></th><th>Mac</th><th>Windows</th></tr>
+      <tr><td>Copy</td><td>Bôi đen chữ rồi <kbd>Cmd</kbd>+<kbd>C</kbd></td><td>Bôi đen chữ, <strong>chuột phải → Copy</strong></td></tr>
+      <tr><td>Paste</td><td><kbd>Cmd</kbd>+<kbd>V</kbd></td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> hoặc chuột phải → Paste</td></tr>
+    </table>
+    <p class="note">Trong terminal, <kbd>Ctrl</kbd>+<kbd>C</kbd> <strong>không phải copy</strong> mà là "dừng lệnh đang chạy". Trên Windows đừng dùng <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>: Chrome sẽ mở công cụ lập trình.</p>
+
+    <h3>Điều quan trọng nhất</h3>
+    <p class="warn"><strong>Tải lại trang (F5) hoặc đóng trình duyệt là mọi terminal bị tắt</strong>, kể cả Claude đang làm dở. File đã lưu thì vẫn còn. Muốn Claude làm tiếp cuộc trò chuyện cũ, xem <a href="#claude-tiep">mục 5</a>.</p>
+  </section>
+
+  <section id="lenh">
+    <h2>4. Các lệnh cơ bản</h2>
+    <p>Gõ lệnh rồi nhấn <kbd>Enter</kbd>. Chữ hoa, chữ thường khác nhau. Tên có dấu cách thì đặt trong ngoặc kép: <code>cd "bao cao"</code>.</p>
+
+    <h3>Xem mình đang ở đâu và đi lại</h3>
+    <table>
+      <tr><th>Lệnh</th><th>Làm gì</th><th>Ví dụ</th></tr>
+      <tr><td><code>pwd</code></td><td>In ra folder đang đứng</td><td><code>pwd</code></td></tr>
+      <tr><td><code>ls</code></td><td>Liệt kê file trong folder hiện tại</td><td><code>ls</code>, <code>ls -la</code> (xem cả file ẩn, kích thước)</td></tr>
+      <tr><td><code>cd</code></td><td>Đi vào một folder</td><td><code>cd du-an-web</code></td></tr>
+      <tr><td><code>cd ..</code></td><td>Lùi ra folder cha</td><td><code>cd ..</code></td></tr>
+      <tr><td><code>cd</code> (không gì sau)</td><td>Về folder riêng của bạn</td><td><code>cd</code></td></tr>
+    </table>
+
+    <h3>Tạo, xem, sửa, xoá</h3>
+    <table>
+      <tr><th>Lệnh</th><th>Làm gì</th><th>Ví dụ</th></tr>
+      <tr><td><code>mkdir</code></td><td>Tạo folder</td><td><code>mkdir du-an-web</code></td></tr>
+      <tr><td><code>cat</code></td><td>In nội dung file ra màn hình</td><td><code>cat ghi-chu.txt</code></td></tr>
+      <tr><td><code>nano</code></td><td>Sửa file ngay trong terminal. <kbd>Ctrl</kbd>+<kbd>O</kbd> rồi <kbd>Enter</kbd> để lưu, <kbd>Ctrl</kbd>+<kbd>X</kbd> để thoát</td><td><code>nano ghi-chu.txt</code></td></tr>
+      <tr><td><code>cp</code></td><td>Copy file</td><td><code>cp a.txt a-ban-sao.txt</code></td></tr>
+      <tr><td><code>mv</code></td><td>Đổi tên hoặc chuyển file</td><td><code>mv a.txt b.txt</code></td></tr>
+      <tr><td><code>rm</code></td><td>Xoá file. <strong>Mất luôn, không có thùng rác</strong></td><td><code>rm a.txt</code></td></tr>
+    </table>
+
+    <h3>Phím tắt hay dùng</h3>
+    <table>
+      <tr><th>Phím / lệnh</th><th>Làm gì</th></tr>
+      <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Gọi lại các lệnh đã gõ trước đó</td></tr>
+      <tr><td><kbd>Tab</kbd></td><td>Tự gõ nốt tên file, tên folder. Gõ vài chữ đầu rồi nhấn <kbd>Tab</kbd></td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Dừng lệnh đang chạy (khi bị treo hoặc chạy quá lâu)</td></tr>
+      <tr><td><code>clear</code></td><td>Xoá sạch màn hình cho dễ nhìn</td></tr>
+      <tr><td><code>exit</code></td><td>Đóng terminal của tab này</td></tr>
+    </table>
+  </section>
+
+  <section id="claude">
+    <h2>5. Dùng Claude</h2>
+    <p>Claude là trợ lý AI chạy trong terminal. Bạn <strong>nói bằng tiếng Việt bình thường</strong> điều muốn làm, Claude tự đọc file, viết file, chạy lệnh để làm cho bạn. Bạn không cần biết code.</p>
+
+    <h3>Claude làm được gì? Ví dụ</h3>
+    <ul>
+      <li>"Làm cho tôi một trang web giới thiệu sản phẩm X, có ảnh và form liên hệ."</li>
+      <li>"Đọc file <code>doanh-thu.csv</code>, tính tổng theo tháng và vẽ biểu đồ ra file ảnh."</li>
+      <li>"Đổi tên tất cả ảnh trong folder <code>anh</code> thành <code>san-pham-01.jpg</code>, <code>san-pham-02.jpg</code>…"</li>
+      <li>"Gộp các file Excel trong folder này thành một file."</li>
+      <li>"Viết lại đoạn văn trong <code>gioi-thieu.txt</code> cho chuyên nghiệp hơn."</li>
+      <li>"Giải thích cho tôi folder dự án này gồm những gì."</li>
+    </ul>
+
+    <h3>Cách mở Claude</h3>
+    <ol>
+      <li>Tạo một folder cho việc cần làm, rồi đi vào đó:
+        <pre>mkdir bao-cao-thang-12
+cd bao-cao-thang-12</pre></li>
+      <li>Nếu cần file đầu vào, upload chúng vào folder này bằng panel 📁.</li>
+      <li>Gõ <code>claude</code> rồi nhấn <kbd>Enter</kbd>.</li>
+      <li>Lần đầu vào một folder, Claude hỏi có tin tưởng folder này không: chọn <strong>Yes</strong>.</li>
+      <li>Gõ yêu cầu của bạn rồi nhấn <kbd>Enter</kbd>. Chờ Claude làm. Xong thì xem kết quả trong panel 📁 (bấm ↻) và tải về.</li>
+    </ol>
+    <p class="note">Luôn <code>cd</code> vào đúng folder trước khi gõ <code>claude</code>. Claude làm việc trong folder bạn đang đứng.</p>
+
+    <h3>Viết yêu cầu sao cho tốt</h3>
+    <ul>
+      <li><strong>Nói rõ kết quả muốn có:</strong> file gì, định dạng gì, đặt ở đâu.</li>
+      <li><strong>Nói tên file đầu vào</strong> và nội dung chính của chúng.</li>
+      <li><strong>Chia nhỏ việc lớn.</strong> Làm xong một bước, xem kết quả rồi mới yêu cầu bước tiếp.</li>
+      <li><strong>Chưa ưng thì nói tiếp</strong>, ví dụ "đổi màu nền sang xanh", "bỏ cột tổng". Không cần làm lại từ đầu.</li>
+      <li>Không chắc Claude hiểu đúng? Bảo nó: "Trước khi làm, nói lại cho tôi bạn định làm gì."</li>
+    </ul>
+
+    <h3>Khi Claude xin phép</h3>
+    <p>Trước khi chạy lệnh hoặc sửa file, Claude thường hiện câu hỏi kèm các lựa chọn. Dùng <kbd>↑</kbd> <kbd>↓</kbd> để chọn, <kbd>Enter</kbd> để xác nhận:</p>
+    <ul>
+      <li><strong>Yes:</strong> cho phép lần này.</li>
+      <li><strong>Yes, and don't ask again…:</strong> cho phép luôn loại việc này. Chỉ chọn khi bạn hiểu nó làm gì.</li>
+      <li><strong>No:</strong> từ chối, rồi gõ cho Claude biết bạn muốn làm cách khác.</li>
+    </ul>
+    <p class="warn">Đọc kỹ trước khi đồng ý, nhất là khi lệnh có chữ <code>rm</code> (xoá), <code>sudo</code>, hoặc đụng tới folder không phải của bạn. Không hiểu thì chọn <strong>No</strong> và hỏi lại Claude: "lệnh này làm gì?".</p>
+
+    <h3>Phím và lệnh trong Claude</h3>
+    <table>
+      <tr><th>Phím / lệnh</th><th>Làm gì</th></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Bảo Claude dừng việc đang làm (để bạn sửa yêu cầu)</td></tr>
+      <tr><td><code>/clear</code></td><td>Bắt đầu cuộc trò chuyện mới, khi chuyển sang việc khác hẳn</td></tr>
+      <tr><td><code>/help</code></td><td>Xem các lệnh của Claude</td></tr>
+      <tr><td><code>/exit</code></td><td>Thoát Claude, quay về terminal (hoặc nhấn <kbd>Ctrl</kbd>+<kbd>C</kbd> hai lần)</td></tr>
+    </table>
+
+    <h3 id="claude-tiep">Làm tiếp cuộc trò chuyện cũ</h3>
+    <p>Nếu lỡ tải lại trang hay đóng tab, mở terminal mới, <code>cd</code> vào đúng folder cũ rồi gõ:</p>
+    <ul>
+      <li><code>claude -c</code>: tiếp tục cuộc trò chuyện gần nhất trong folder này.</li>
+      <li><code>claude -r</code>: chọn một cuộc trò chuyện cũ trong danh sách.</li>
+    </ul>
+
+    <p class="warn">Cả team dùng <strong>chung một tài khoản Claude</strong> trên máy này. <strong>Đừng gõ <code>/logout</code></strong>, vì như vậy sẽ đăng xuất Claude của mọi người. Nếu Claude bắt đăng nhập, báo admin.</p>
+  </section>
+
+  <section id="an-toan">
+    <h2>6. Lưu ý an toàn</h2>
+    <ul>
+      <li><strong>Máy dùng chung.</strong> Chỉ làm việc trong folder của mình, không xem, sửa hay xoá folder của người khác.</li>
+      <li><strong>Không chạy lệnh copy từ nguồn lạ</strong> (web, chat, email) khi chưa hiểu nó làm gì. Một lệnh có thể xoá dữ liệu của cả team.</li>
+      <li><strong>Không dán mật khẩu, token, thông tin khách hàng</strong> vào terminal hay vào Claude nếu không thật cần.</li>
+      <li><strong>File quan trọng thì tải về máy mình</strong> để giữ bản sao. Xoá trên máy này là mất luôn.</li>
+      <li>Mọi lần đăng nhập, mở terminal và thao tác file đều được ghi log.</li>
+    </ul>
+  </section>
+
+  <section id="loi">
+    <h2>7. Gặp lỗi thì làm gì</h2>
+    <table>
+      <tr><th>Bạn thấy</th><th>Nghĩa là / cách xử lý</th></tr>
+      <tr><td>"Tài khoản chưa được cấp quyền vào team-ssh"</td><td>Nhờ admin cấp quyền cho tài khoản của bạn.</td></tr>
+      <tr><td>"Phiên đăng nhập đã hết hạn" hoặc "Không mở được shell"</td><td>Đăng nhập chỉ có hạn khoảng 24 giờ. Lưu xong việc đang làm, rồi tải lại trang và đăng nhập lại.</td></tr>
+      <tr><td><code>[Session ended]</code> trong terminal</td><td>Terminal của tab đó đã tắt (do gõ <code>exit</code>, mất mạng hoặc server khởi động lại). Đóng tab, bấm <code>+</code> mở tab mới.</td></tr>
+      <tr><td><code>command not found</code></td><td>Gõ sai tên lệnh, hoặc máy chưa cài chương trình đó. Kiểm tra chính tả, hoặc hỏi Claude.</td></tr>
+      <tr><td><code>No such file or directory</code></td><td>Sai tên file hoặc folder, hoặc bạn đang đứng sai chỗ. Gõ <code>pwd</code> và <code>ls</code> để xem.</td></tr>
+      <tr><td><code>Permission denied</code></td><td>Bạn không có quyền với file đó. Đừng dùng <code>sudo</code>, hãy hỏi admin.</td></tr>
+      <tr><td>Terminal đứng im, gõ không được</td><td>Nhấn <kbd>Ctrl</kbd>+<kbd>C</kbd>. Vẫn không được thì đóng tab, mở tab mới.</td></tr>
+      <tr><td>Không hiểu lỗi</td><td>Copy nguyên thông báo lỗi, dán vào Claude và hỏi: "lỗi này là gì, sửa thế nào?"</td></tr>
+    </table>
+  </section>
+</main>
+</body>
+</html>

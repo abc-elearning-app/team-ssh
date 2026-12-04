@@ -47,6 +47,9 @@ Các lỗi hay gặp như `redirect_uri không khớp` hay `host không được
 
 ## Hoạt động thế nào
 
+Hướng dẫn cho người dùng (kể cả người không biết code) nằm ở trang `/help.html`, mở bằng nút ❓ trên thanh tab hoặc link dưới nút đăng nhập. Nội dung gồm các chức năng của web, lệnh cơ bản, cách dùng Claude, lưu ý an toàn và cách xử lý lỗi thường gặp.
+
+
 - **Đăng nhập:** bấm "Đăng nhập với SSO", đi qua luồng PKCE. Sau đó cookie `ts_session` chứa access token (hạn 24h), được verify offline qua JWKS của SSO.
 - **Username:** lấy từ phần trước `@` của email, chuyển chữ thường, chỉ giữ `a-z 0-9 . _ -`. Ví dụ `Hiep.NX@…` thành `hiep.nx`.
 - **Folder riêng:** folder được tạo tự động ở lần đầu đăng nhập.
