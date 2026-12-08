@@ -46,7 +46,7 @@
     <h3>Thanh trên cùng</h3>
     <table>
       <tr><th>Nút</th><th>Dùng để</th></tr>
-      <tr><td>📁</td><td>Mở hoặc đóng panel quản lý file bên trái.</td></tr>
+      <tr><td>📁</td><td>Ẩn hoặc hiện panel quản lý file bên trái (vào web là panel đã mở sẵn).</td></tr>
       <tr><td>Tab <code>1</code>, <code>2</code>…</td><td>Mỗi tab là một terminal riêng. Bấm vào tab để chuyển qua lại.</td></tr>
       <tr><td><code>+</code></td><td>Mở thêm một terminal mới. Ví dụ: một tab chạy Claude, một tab để gõ lệnh khác.</td></tr>
       <tr><td><code>×</code> trên tab</td><td>Đóng tab đó. Lệnh đang chạy trong tab sẽ bị tắt.</td></tr>
@@ -54,13 +54,16 @@
     </table>
 
     <h3>Panel quản lý file (📁)</h3>
-    <p>Panel hiển thị folder riêng của bạn, giống như Finder hoặc File Explorer.</p>
+    <p>Panel hiển thị folder riêng của bạn, giống như Finder hoặc File Explorer. Vào web là panel đã mở sẵn bên trái.</p>
     <ul>
+      <li><strong>Panel đi theo terminal:</strong> khi bạn <code>cd</code> sang folder khác trong terminal, panel tự chuyển tới folder đó (sau khoảng 1–3 giây). Chuyển sang tab khác thì panel hiện folder của tab đó.</li>
       <li><strong>Đi vào folder:</strong> bấm vào tên folder. Bấm vào các chữ ở dòng đường dẫn phía trên để quay ra.</li>
       <li><strong>Tải file về máy:</strong> bấm vào tên file.</li>
       <li><strong>Đưa file lên:</strong> bấm <strong>⬆ Upload</strong> rồi chọn file, hoặc <strong>kéo file từ máy bạn thả vào panel</strong> (file vào folder panel đang mở). Nếu trùng tên, web sẽ hỏi có ghi đè không.</li>
       <li><strong>Tạo folder:</strong> bấm <strong>+ Folder</strong>.</li>
       <li><strong>Đổi tên, xoá:</strong> rê chuột vào một dòng, bấm <strong>⋯</strong> ở cuối dòng. Xoá là <strong>mất luôn</strong>, không có thùng rác.</li>
+      <li><strong>Mở terminal ngay trong một folder:</strong> bấm <strong>⋯</strong> trên dòng của folder rồi chọn <strong>Mở trong terminal mới</strong>. Một tab mới mở ra, đứng sẵn trong folder đó.</li>
+      <li><strong>Lấy đường dẫn của folder hoặc file:</strong> kéo dòng đó từ panel thả vào terminal. Đường dẫn đầy đủ được điền vào terminal (chưa nhấn Enter), ví dụ để gõ tiếp <code>cd</code> hoặc đưa cho Claude.</li>
       <li><strong>File ẩn:</strong> các file có tên bắt đầu bằng dấu chấm (ví dụ <code>.env</code>) bị ẩn. Tick <strong>File ẩn</strong> để xem.</li>
       <li><strong>↻</strong>: tải lại danh sách. Bấm khi bạn vừa tạo file bằng lệnh hoặc bằng Claude mà chưa thấy.</li>
     </ul>

@@ -26,7 +26,7 @@ export function filesRouter({ sso, workspaceRoot, uploadMaxBytes, audit = create
   });
 
   router.get('/list', async (req, res) => {
-    res.json(await listDir(req.userRoot, req.query.path ?? ''));
+    res.json({ ...(await listDir(req.userRoot, req.query.path ?? '')), root: req.userRoot });
   });
 
   // Folder shell của một tab đang đứng, tính từ folder riêng. Shell ở ngoài folder riêng thì trả về gốc.

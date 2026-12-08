@@ -1,5 +1,5 @@
 import { TabList } from '/tabs.js';
-import { createFilePanel } from '/files.js';
+import { createFilePanel, PATH_TYPE } from '/files.js';
 import { createTransfers } from '/transfers.js';
 import { uploadFiles } from '/upload.js';
 import { shellQuote } from '/files-util.js';
@@ -40,7 +40,8 @@ function showApp(user) {
   appEl.hidden = false;
   document.title = `team-ssh · ${user.username}`;
   $('user').textContent = user.username;
-  if (!filePanel) filePanel = createFilePanel(filesEl, transfers);
+  if (!filePanel) filePanel = createFilePanel(filesEl, transfers, { onOpenTerminal: (dir) => newTab(dir) });
+  setFilesVisible(true);
   newTab();
 }
 
@@ -55,7 +56,8 @@ function fitActive() {
   send(s, { type: 'resize', cols: s.term.cols, rows: s.term.rows });
 }
 
-function newTab() {
+// Mở tab mới; `cwd` (tương đối trong folder riêng) là folder shell đứng lúc mở.
+function newTab(cwd = '') {
   const tab = tabs.add();
   const pane = document.createElement('div');
   pane.className = 'pane';
@@ -67,9 +69,9 @@ function newTab() {
   term.open(pane);
 
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const ws = new WebSocket(`${proto}//${location.host}/ws`);
+  const ws = new WebSocket(`${proto}//${location.host}/ws${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ''}`);
   ws.binaryType = 'arraybuffer';
-  const s = { term, fit, ws, pane, opened: false, id: null };
+  const s = { term, fit, ws, pane, opened: false, id: null, lastCwd: null };
   sessions.set(tab.id, s);
 
   ws.onopen = () => {
@@ -81,7 +83,10 @@ function newTab() {
     if (typeof e.data !== 'string') return term.write(new Uint8Array(e.data));
     try {
       const msg = JSON.parse(e.data);
-      if (msg.type === 'hello') s.id = msg.id;
+      if (msg.type === 'hello') {
+        s.id = msg.id;
+        if (tabs.activeId === tab.id) syncCwd(s, true);
+      }
     } catch { /* bỏ qua */ }
   };
   ws.onclose = () => {
@@ -98,7 +103,11 @@ function newTab() {
     }
     render();
   };
-  term.onData((data) => send(s, { type: 'input', data }));
+  term.onData((data) => {
+    send(s, { type: 'input', data });
+    // Nhấn Enter: có thể vừa `cd`, hỏi lại folder của shell (lệnh có thể chạy chưa xong nên hỏi 2 lần).
+    if (data.includes('\r')) for (const ms of [300, 1500]) setTimeout(() => syncCwd(s), ms);
+  });
   term.onTitleChange((title) => { tabs.setTitle(tab.id, title); render(); });
 
   activate(tab.id);
@@ -124,7 +133,45 @@ function activate(id) {
   tabs.activate(id);
   render();
   fitActive();
-  sessions.get(id)?.term.focus();
+  const s = sessions.get(id);
+  s?.term.focus();
+  if (s) syncCwd(s, true);
+}
+
+// ---- Panel file đi theo folder shell của tab đang mở ----
+// Chỉ chuyển panel khi folder của shell đổi (hoặc `force`: đổi tab, mở panel), để người dùng
+// tự bấm xem folder khác trên panel thì không bị kéo về liên tục.
+async function syncCwd(s, force = false) {
+  if (!filePanel || filesEl.hidden || !s.id || sessions.get(tabs.activeId) !== s) return;
+  if (s.syncing) return void (s.syncAgain ||= force || 'soft');
+  s.syncing = true;
+  try {
+    const c = await terminalCwd(s);
+    if (sessions.get(tabs.activeId) !== s || filesEl.hidden) return;
+    const changed = c.path !== s.lastCwd;
+    s.lastCwd = c.path;
+    if ((force || changed) && filePanel.cwd !== c.path) await filePanel.refresh(c.path);
+  } catch { /* shell đã tắt hoặc hết phiên: giữ nguyên panel */ } finally {
+    s.syncing = false;
+    const again = s.syncAgain;
+    s.syncAgain = false;
+    if (again) syncCwd(s, again === true);
+  }
+}
+setInterval(() => {
+  const s = sessions.get(tabs.activeId);
+  if (s && document.visibilityState === 'visible') syncCwd(s);
+}, 3000);
+
+function setFilesVisible(visible) {
+  filesEl.hidden = !visible;
+  filesToggle.setAttribute('aria-pressed', String(visible));
+  const s = sessions.get(tabs.activeId);
+  if (visible) {
+    if (s?.id) syncCwd(s, true);
+    else filePanel?.refresh();
+  }
+  requestAnimationFrame(fitActive);
 }
 
 function render() {
@@ -155,12 +202,7 @@ tabsEl.addEventListener('click', (e) => {
   if (id && id !== tabs.activeId) activate(id);
 });
 $('new-tab').addEventListener('click', () => newTab());
-filesToggle.addEventListener('click', () => {
-  filesEl.hidden = !filesEl.hidden;
-  filesToggle.setAttribute('aria-pressed', String(!filesEl.hidden));
-  if (!filesEl.hidden) filePanel?.refresh();
-  requestAnimationFrame(fitActive);
-});
+filesToggle.addEventListener('click', () => setFilesVisible(filesEl.hidden));
 window.addEventListener('resize', fitActive);
 
 // ---- Kéo-thả file vào terminal: upload vào folder shell đang đứng, rồi điền đường dẫn vào terminal ----
@@ -229,6 +271,38 @@ panesEl.addEventListener('drop', async (e) => {
   s.term.paste(quoted.join(' ') + ' ');
   if (sessions.get(tabs.activeId) === s) s.term.focus();
 });
+
+// ---- Kéo folder/file từ panel vào terminal: dán đường dẫn (không upload) ----
+const hasPath = (e) => [...(e.dataTransfer?.types ?? [])].includes(PATH_TYPE);
+let pathDepth = 0;
+panesEl.addEventListener('dragenter', (e) => {
+  if (!hasPath(e)) return;
+  e.preventDefault();
+  if (pathDepth++ > 0) return;
+  dropEl.hidden = false;
+  dropEl.textContent = 'Thả để dán đường dẫn vào terminal';
+});
+panesEl.addEventListener('dragover', (e) => {
+  if (!hasPath(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+panesEl.addEventListener('dragleave', (e) => {
+  if (!hasPath(e)) return;
+  if (--pathDepth <= 0) { pathDepth = 0; dropEl.hidden = true; }
+});
+panesEl.addEventListener('drop', (e) => {
+  if (!hasPath(e)) return;
+  e.preventDefault();
+  pathDepth = 0;
+  dropEl.hidden = true;
+  const s = sessions.get(tabs.activeId);
+  const quoted = shellQuote(e.dataTransfer.getData(PATH_TYPE));
+  if (!s || !quoted || s.ws.readyState !== WebSocket.OPEN) return;
+  s.term.paste(quoted + ' ');
+  s.term.focus();
+});
+
 window.addEventListener('beforeunload', (e) => {
   if (!appEl.hidden && tabs.hasLiveTabs()) {
     e.preventDefault();

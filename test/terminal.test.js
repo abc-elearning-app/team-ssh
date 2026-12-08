@@ -314,3 +314,35 @@ test('cwd: terminal của người khác, id lạ hoặc chưa đăng nhập th�
   await sleep(300);
   assert.equal((await cwdOf(id)).status, 404, 'terminal đã đóng thì id hết hiệu lực');
 });
+
+function connectAt(cwd) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${wsUrl()}?cwd=${encodeURIComponent(cwd)}`, { headers: { cookie } });
+    ws.output = '';
+    ws.on('message', (d) => { ws.output += d.toString(); });
+    ws.on('open', () => resolve(ws));
+    ws.on('error', reject);
+  });
+}
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+async function pwdAt(cwd) {
+  const ws = await connectAt(cwd);
+  send(ws, 'echo "P=$(pwd)"\n');
+  const out = (await waitFor(ws, /P=(\/[^\r\n]*)\r?\n/))[1];
+  ws.close();
+  return out;
+}
+test('?cwd= mở shell trong folder con của folder riêng', async () => {
+  fs.mkdirSync(path.join(root, 'alice', 'proj', 'sub dir'), { recursive: true });
+  assert.equal(await pwdAt('proj/sub dir'), path.join(root, 'alice', 'proj', 'sub dir'));
+});
+test('?cwd= ra ngoài folder riêng, symlink ra ngoài, file hay không tồn tại thì mở ở gốc', async () => {
+  const home = path.join(root, 'alice');
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(path.join(home, 'f.txt'), 'x');
+  fs.rmSync(path.join(home, 'out'), { force: true });
+  fs.symlinkSync(os.tmpdir(), path.join(home, 'out'));
+  for (const bad of ['../', '../bob', '/etc', 'out', 'f.txt', 'nope']) {
+    assert.equal(await pwdAt(bad), home, bad);
+  }
+});

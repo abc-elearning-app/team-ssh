@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { createAuditLog } from './audit.js';
 import { originAllowed } from './origin.js';
+import { resolveExisting } from './files.js';
 
 const MAX_DIM = 1000;
 
@@ -61,14 +62,27 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
       if (!user.username) return reject(req, socket, '403 Forbidden');
       const dir = path.join(workspaceRoot, user.username);
       fs.mkdirSync(dir, { recursive: true });
-      wss.handleUpgrade(req, socket, head, (ws) => openTerminal(ws, dir, user, req));
+      const start = await startDir(dir, new URL(req.url, 'http://x').searchParams.get('cwd'));
+      if (socket.destroyed) return;
+      wss.handleUpgrade(req, socket, head, (ws) => openTerminal(ws, dir, start, user, req));
     } catch (err) {
       console.error(`[terminal] upgrade failed: ${err.message}`);
       socket.destroy();
     }
   });
 
-  function openTerminal(ws, cwd, user, req) {
+  // Folder mở shell ("Mở trong terminal mới"): phải là folder nằm trong folder riêng, không thì dùng gốc.
+  async function startDir(root, rel) {
+    if (!rel) return root;
+    try {
+      const abs = await resolveExisting(root, rel);
+      return fs.statSync(abs).isDirectory() ? abs : root;
+    } catch {
+      return root;
+    }
+  }
+
+  function openTerminal(ws, root, cwd, user, req) {
     ws.on('error', () => {}); // frame lỗi: ws tự đóng, handler 'close' sẽ kill pty
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
@@ -89,7 +103,7 @@ export function attachTerminal(httpServer, { sso, shell, workspaceRoot, spawn = 
     terms.add(term);
     // id cho trình duyệt hỏi folder hiện tại của shell (kéo-thả file vào terminal).
     const id = crypto.randomUUID();
-    registry.set(id, { pid: term.pid, username: user.username, root: cwd });
+    registry.set(id, { pid: term.pid, username: user.username, root });
     ws.send(JSON.stringify({ type: 'hello', id }));
     const startedAt = Date.now();
     audit('terminal_open', req, { email: user.email, cwd, pid: term.pid });

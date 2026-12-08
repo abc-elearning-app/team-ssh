@@ -139,7 +139,7 @@ test('files: email không ra username thì 403', async () => {
 test('files: list tạo folder gốc nếu chưa có', async () => {
   const r = await api('GET', '/list?path=', { cookie: await auth() });
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { path: '', entries: [] });
+  assert.deepEqual(await r.json(), { path: '', entries: [], root: path.join(wsRoot, 'carol') });
   assert.ok(fs.statSync(path.join(wsRoot, 'carol')).isDirectory());
 });
 test('files: upload, list, download, rename, delete', async () => {

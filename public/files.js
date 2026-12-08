@@ -3,6 +3,8 @@ import { breadcrumbs, formatSize, joinPath, parentPath } from '/files-util.js';
 import { EXPIRED, downloadFile, uploadFiles as upload } from '/upload.js';
 
 const api = (p) => `/api/files${p}`;
+// Kiểu dữ liệu khi kéo một dòng của panel (folder/file) vào terminal: mang đường dẫn tuyệt đối.
+export const PATH_TYPE = 'application/x-team-ssh-path';
 const q = encodeURIComponent;
 
 async function call(method, p, body) {
@@ -27,8 +29,9 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
-export function createFilePanel(root, transfers) {
+export function createFilePanel(root, transfers, { onOpenTerminal } = {}) {
   let cwd = '';
+  let rootAbs = ''; // đường dẫn tuyệt đối của folder riêng (server trả về cùng /list)
   let showHidden = false;
   let entries = [];
 
@@ -54,12 +57,14 @@ export function createFilePanel(root, transfers) {
     el('div', { class: 'fp-drop-hint' }, 'Kéo-thả file vào đây để upload'),
   );
 
-  // Kéo-thả
+  // Kéo-thả file từ máy tính vào panel để upload (kéo dòng của chính panel thì bỏ qua).
+  const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
   let dragDepth = 0;
-  root.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; root.classList.add('dragging'); });
-  root.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; root.classList.remove('dragging'); } });
-  root.addEventListener('dragover', (e) => e.preventDefault());
+  root.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; root.classList.add('dragging'); });
+  root.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; root.classList.remove('dragging'); } });
+  root.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
   root.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
     e.preventDefault();
     dragDepth = 0;
     root.classList.remove('dragging');
@@ -82,6 +87,7 @@ export function createFilePanel(root, transfers) {
       const data = await call('GET', `/list?path=${q(path)}`);
       cwd = data.path;
       entries = data.entries;
+      if (data.root) rootAbs = data.root;
       setStatus('');
       renderCrumbs();
       renderList();
@@ -104,11 +110,21 @@ export function createFilePanel(root, transfers) {
       const isDir = e.type === 'dir';
       const name = el('span', { class: 'fp-name', title: e.name }, `${isDir ? '📁' : '📄'} ${e.name}${e.link ? ' ↪' : ''}`);
       const size = el('span', { class: 'fp-size' }, e.type === 'file' ? formatSize(e.size) : '');
-      const menu = el('button', { class: 'fp-icon fp-menu', title: 'Đổi tên / Xoá', onclick: (ev) => { ev.stopPropagation(); openMenu(ev.currentTarget, e); } }, '⋯');
-      return el('li', {
+      const menu = el('button', { class: 'fp-icon fp-menu', title: isDir ? 'Mở terminal / Đổi tên / Xoá' : 'Đổi tên / Xoá', onclick: (ev) => { ev.stopPropagation(); openMenu(ev.currentTarget, e); } }, '⋯');
+      const row = el('li', {
         class: `fp-row ${isDir ? 'dir' : e.type}`,
+        draggable: 'true',
+        title: 'Kéo vào terminal để dán đường dẫn',
         onclick: () => (isDir ? refresh(joinPath(cwd, e.name)) : e.type === 'file' && download(e)),
       }, name, size, menu);
+      row.addEventListener('dragstart', (ev) => {
+        const abs = rootAbs && `${rootAbs}/${joinPath(cwd, e.name)}`;
+        if (!abs) return ev.preventDefault();
+        ev.dataTransfer.effectAllowed = 'copy';
+        ev.dataTransfer.setData(PATH_TYPE, abs);
+        ev.dataTransfer.setData('text/plain', abs);
+      });
+      return row;
     });
     if (cwd) rows.unshift(el('li', { class: 'fp-row dir', onclick: () => refresh(parentPath(cwd)) }, el('span', { class: 'fp-name' }, '📁 ..')));
     if (!visible.length) rows.push(el('li', { class: 'fp-empty' }, 'Folder trống'));
@@ -130,7 +146,10 @@ export function createFilePanel(root, transfers) {
   function openMenu(anchor, e) {
     closeMenu();
     const r = anchor.getBoundingClientRect();
-    openMenuEl = el('div', { class: 'fp-popup', style: `top:${r.bottom + 2}px;left:${Math.max(4, r.right - 120)}px` },
+    openMenuEl = el('div', { class: 'fp-popup', style: `top:${r.bottom + 2}px;left:${Math.max(4, r.right - 180)}px` },
+      ...(e.type === 'dir' && onOpenTerminal
+        ? [el('button', { onclick: () => { closeMenu(); onOpenTerminal(joinPath(cwd, e.name)); } }, 'Mở trong terminal mới')]
+        : []),
       el('button', { onclick: () => { closeMenu(); renameEntry(e); } }, 'Đổi tên'),
       el('button', { class: 'danger', onclick: () => { closeMenu(); deleteEntry(e); } }, 'Xoá'),
     );
@@ -163,6 +182,7 @@ export function createFilePanel(root, transfers) {
 
   return {
     refresh,
+    get cwd() { return cwd; },
     // Gọi sau khi upload từ chỗ khác (kéo vào terminal): làm mới nếu panel đang mở đúng folder đó.
     changed(dir) { if (!root.hidden && dir === cwd) refresh(); },
   };
