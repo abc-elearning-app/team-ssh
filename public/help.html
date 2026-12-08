@@ -69,12 +69,14 @@
     </ul>
     <p class="note">Upload qua web tối đa khoảng 100 MB mỗi file.</p>
 
-    <h3>Kéo file thả thẳng vào terminal</h3>
-    <p>Kéo file từ máy bạn thả vào <strong>vùng màu đen của terminal</strong>:</p>
+    <h3>Kéo thả vào terminal</h3>
+    <p>Có hai kiểu kéo thả vào <strong>vùng màu đen của terminal</strong>, kết quả khác nhau:</p>
+    <p><strong>a) Kéo file từ máy bạn</strong> (Finder, File Explorer, màn hình Desktop): file được upload lên.</p>
     <ul>
       <li>File được upload vào <strong>folder mà terminal đang đứng</strong> (folder bạn đã <code>cd</code> vào). Khung kéo-thả có ghi rõ folder đó. Nếu terminal đang ở ngoài folder riêng của bạn, file vào folder riêng.</li>
       <li>Upload xong, <strong>đường dẫn của file được điền sẵn vào terminal</strong> (chưa nhấn Enter). Rất tiện khi đang chat với Claude: kéo ảnh hoặc file Excel vào, rồi gõ tiếp "đọc file này và…".</li>
     </ul>
+    <p><strong>b) Kéo một folder hoặc file từ panel 📁 bên trái</strong>: <strong>không upload gì</strong>, chỉ điền đường dẫn đầy đủ của nó vào terminal (chưa nhấn Enter). Ví dụ kéo folder <code>bao-cao</code> vào sau chữ <code>cd </code> để đi vào folder đó, hoặc kéo file vào khi đang nói chuyện với Claude để chỉ cho Claude file nào.</p>
 
     <h3>Xem tiến trình upload, download</h3>
     <p>Mỗi khi upload hoặc tải file, một khung nhỏ hiện ở <strong>góc dưới bên phải</strong>, kể cả khi panel 📁 đang đóng. Khung cho biết đã truyền bao nhiêu (ví dụ <code>12.3 MB / 50 MB · 24%</code>). Bấm <strong>✕</strong> để huỷ. Xong thì khung tự ẩn.</p>
@@ -146,13 +148,14 @@
     <ol>
       <li>Tạo một folder cho việc cần làm, rồi đi vào đó:
         <pre>mkdir bao-cao-thang-12
-cd bao-cao-thang-12</pre></li>
+cd bao-cao-thang-12</pre>
+        Cách nhanh hơn: tạo folder bằng nút <strong>+ Folder</strong> trên panel 📁, rồi bấm <strong>⋯</strong> trên dòng folder đó và chọn <strong>Mở trong terminal mới</strong>. Tab mới mở ra đã đứng sẵn trong folder.</li>
       <li>Nếu cần file đầu vào, upload chúng vào folder này bằng panel 📁.</li>
       <li>Gõ <code>claude</code> rồi nhấn <kbd>Enter</kbd>.</li>
       <li>Lần đầu vào một folder, Claude hỏi có tin tưởng folder này không: chọn <strong>Yes</strong>.</li>
       <li>Gõ yêu cầu của bạn rồi nhấn <kbd>Enter</kbd>. Chờ Claude làm. Xong thì xem kết quả trong panel 📁 (bấm ↻) và tải về.</li>
     </ol>
-    <p class="note">Luôn <code>cd</code> vào đúng folder trước khi gõ <code>claude</code>. Claude làm việc trong folder bạn đang đứng.</p>
+    <p class="note">Luôn <code>cd</code> vào đúng folder trước khi gõ <code>claude</code>. Claude làm việc trong folder bạn đang đứng. Nhìn dòng đường dẫn trên panel 📁 để biết terminal đang đứng ở đâu: panel tự đi theo folder của tab đang mở.</p>
 
     <h3>Viết yêu cầu sao cho tốt</h3>
     <ul>
